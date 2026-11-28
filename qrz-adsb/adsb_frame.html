@@ -9,37 +9,44 @@ html,body{margin:0;padding:0;background:#ffffff;overflow:hidden}
 iframe{border:0;transform-origin:0 0;display:block}
 </style>
 <script>
-// v2 timing fix: poll for the dashboard's #map from the moment this page
-// parses (v1 waited for window load + 1.5s, and headless Chromium took its
-// screenshot before the fit ever ran). Geometry is unchanged from v1.
-var W=1160,H=760,tries=0,done=false;
+// Frame the dashboard's #map so it FILLS the 1160x760 photo (v3):
+// 1. wait for the map inside the iframe,
+// 2. click the map's own zoom-in control twice (200 NM view -> metro view,
+//    so the aircraft markers read as planes instead of specks),
+// 3. let the zoom settle, then scale/translate the iframe with a FILL
+//    scale (Math.max) so the map covers the whole frame, cropping the
+//    page content above and below it out of the shot.
+var W=1160,H=760,stage=0,stageAt=0,done=false;
 function fit(){
   if(done){return;}
-  tries++;
   var f=document.getElementById('dash');
-  if(f){
-    try{
-      var doc=f.contentDocument||f.contentWindow.document;
-      var m=doc.getElementById('map');
-      if(m&&m.offsetWidth>50){
-        var r=m.getBoundingClientRect();
-        var s=Math.min(W/r.width,H/r.height);
-        f.style.transform='translate('+(-s*r.left)+'px,'+(-s*r.top)+'px) scale('+s+')';
-        document.title='ADSB READY';
-        done=true;
-        return;
-      }
-    }catch(e){}
+  if(!f){return;}
+  var doc;
+  try{doc=f.contentDocument||f.contentWindow.document;}catch(e){return;}
+  if(!doc){return;}
+  var m=doc.getElementById('map');
+  if(!m||m.offsetWidth<=50){return;}
+  if(stage===0){
+    var zin=doc.querySelector('.leaflet-control-zoom-in');
+    if(zin){zin.click();zin.click();}
+    stage=1;stageAt=Date.now();
+    return;
   }
-  if(tries>=80){done=true;}
+  if(stage===1&&Date.now()-stageAt<1800){return;}
+  var r=m.getBoundingClientRect();
+  if(r.width<100||r.height<100){return;}
+  var s=Math.max(W/r.width,H/r.height);
+  f.style.transform='translate('+(-s*r.left)+'px,'+(-s*r.top)+'px) scale('+s+')';
+  document.title='ADSB READY';
+  done=true;
 }
 setInterval(fit,250);
 </script>
 <!-- This stylesheet takes ~8s to arrive (local delay server, adsb_delay.py).
      A pending stylesheet holds back the page load event, which is what
      headless Chromium waits for before screenshotting - so the map gets
-     time to be fitted first. If the delay server is down the link fails
-     fast and the page degrades to an unfitted screenshot, never a hang. -->
+     time to be zoomed and fitted first. If the delay server is down the
+     link fails fast and the page degrades gracefully, never a hang. -->
 <link rel="stylesheet" href="http://127.0.0.1:8899/delay.css">
 </head>
 <body>
