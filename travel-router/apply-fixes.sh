@@ -6,6 +6,7 @@
 #   1. oui-httpd allowed_host entry  (panel access by name)
 #   2. AdGuard Home UCI toggles      (enabled / dns / vpn tunnels)
 #   3. Pi5 SSH public key in dropbear authorized_keys (cert delivery)
+#   4. nginx gl-conf.d include      (/adguardhome/ proxy to AdGuard :3000)
 #
 # Idempotent: checks before changing, backs up before touching,
 # verifies by read-back at the end. Run as root ON the router:
@@ -75,11 +76,38 @@ else
   echo "authorized_keys: ADDED Pi5 key"
 fi
 
+# --- 4. nginx gl-conf.d include (AdGuard Home /adguardhome/ proxy) ---------
+# The Nov 27 firmware update rewrote /etc/nginx/conf.d/gl.conf and dropped
+# the include that loads /etc/nginx/gl-conf.d/ (adg.conf), so the GL panel's
+# "Settings Page" link to /adguardhome/ 404s even though AdGuard itself
+# keeps filtering. The proxy file survives on disk; only the include is lost.
+# NOTE: the `index gl_home.html;` line is OUTSIDE the server block, so the
+# include must go right after `server {`, not after `index` -- a location
+# directive at http level would fail nginx -t.
+GLCONF=/etc/nginx/conf.d/gl.conf
+if grep -q 'include /etc/nginx/gl-conf.d/\*.conf;' "$GLCONF" 2>/dev/null; then
+  echo "nginx gl-conf.d include: already present -- ok"
+else
+  cp "$GLCONF" "$GLCONF.bak-$DATE" && echo "backup: $GLCONF.bak-$DATE"
+  sed -i '/^server {/a\    include /etc/nginx/gl-conf.d/*.conf;' "$GLCONF"
+  if nginx -t 2>&1 | grep -q 'test is successful'; then
+    kill -HUP "$(cat /var/run/nginx.pid)"
+    sleep 2
+    echo "nginx gl-conf.d include: ADDED and reloaded"
+  else
+    echo "ERROR: nginx -t failed after edit -- restoring backup"
+    cp "$GLCONF.bak-$DATE" "$GLCONF"
+    kill -HUP "$(cat /var/run/nginx.pid)"
+    echo "nginx gl-conf.d include: RESTORED original, check manually"
+  fi
+fi
+
 # --- verification ----------------------------------------------------------
 echo "--- verify ---"
 echo "allowed_host : $(uci get oui-httpd.main.allowed_host 2>/dev/null)"
 echo "adguardhome  : $(uci show adguardhome 2>/dev/null | grep -E 'enabled|override' | tr '\n' ' ')"
 echo "pi5 key      : $(grep -cF "$PI5_PUBKEY" "$AK") match(es) in $AK"
+echo "adguardhome/ : $(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1/adguardhome/) (want 302, not 404)"
 if ps w | grep '[A]dGuardHome' >/dev/null; then
   echo "adguard proc : running"
 else
