@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>ADS-B Map Frame - KF0RIZ</title>
+<style>
+html,body{margin:0;padding:0;background:#ffffff;overflow:hidden}
+#wrap{position:fixed;left:0;top:0;overflow:hidden}
+iframe{border:0;transform-origin:0 0;display:block}
+</style>
+</head>
+<body>
+<div id="wrap"><iframe id="dash" src="/ai-dashboard/" width="1600" height="6000"></iframe></div>
+<script>
+var W=1160,H=760,tries=0;
+function fit(){
+  tries++;
+  var f=document.getElementById('dash');
+  try{
+    var doc=f.contentDocument||f.contentWindow.document;
+    var m=doc.getElementById('map');
+    if(m&&m.offsetWidth>50){
+      var r=m.getBoundingClientRect();
+      var s=Math.min(W/r.width,H/r.height);
+      f.style.transform='translate('+(-s*r.left)+'px,'+(-s*r.top)+'px) scale('+s+')';
+      document.title='ADSB READY';
+      return;
+    }
+  }catch(e){}
+  if(tries<40){setTimeout(fit,500);}
+}
+window.addEventListener('load',function(){setTimeout(fit,1500);});
+</script>
+</body>
+</html>
