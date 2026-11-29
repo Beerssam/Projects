@@ -24,7 +24,7 @@ $pool = getj("$hub/api/pool", 4);
 $solar = getj("$hub/api/solar", 4);
 $air = getj("$hub/api/aircraft", 4);
 $conn = getj("$hub/api/connections", 4);
-$kuma = getj('https://beerspi3.duckdns.org/api/status-page/beerspi3', 8);
+$kuma = getj('http://10.167.65.14:3001/api/status-page/beerspi3', 8);
 $nws = getj('https://api.weather.gov/gridpoints/EAX/37,46/forecast', 5);
 $aiOut = null;
 if ($ai) {
@@ -47,11 +47,30 @@ if ($air && isset($air['aircraft'])) {
   foreach ($air['aircraft'] as $a) { $n++; if (!isset($a['dst'])) continue; if ($near === null || $a['dst'] < $near['dst']) $near = $a; }
   $airOut = array('count' => $n, 'nearest' => $near ? array('callsign' => $near['callsign'], 'type' => $near['type'], 'dst' => $near['dst'], 'alt' => $near['alt']) : null);
 }
+$hb = getj('http://10.167.65.14:3001/api/status-page/heartbeat/beerspi3', 8);
 $flOut = null;
 if ($kuma && isset($kuma['publicGroupList'])) {
-  $tot = 0; $up = 0; $down = array();
-  foreach ($kuma['publicGroupList'] as $g) { if (!isset($g['monitorList'])) continue; foreach ($g['monitorList'] as $m) { if (isset($m["status"])) { $tot++; if ($m["status"] == 1) $up++; else $down[] = $m["name"]; } } }
-  $flOut = ($tot > 0) ? array("up" => $up, "total" => $tot, "down" => $down) : null;
+  $tot = 0; $up = 0; $down = array(); $unknown = 0;
+  $hbl = ($hb && isset($hb['heartbeatList'])) ? $hb['heartbeatList'] : array();
+  foreach ($kuma['publicGroupList'] as $g) {
+    if (!isset($g['monitorList'])) continue;
+    foreach ($g['monitorList'] as $m) {
+      $tot++;
+      $st = null;
+      if (isset($m['status'])) $st = (int)$m['status'];
+      else {
+        $id = (string)$m['id'];
+        if (isset($hbl[$id]) && is_array($hbl[$id]) && count($hbl[$id]) > 0) {
+          $last = $hbl[$id][count($hbl[$id]) - 1];
+          if (isset($last['status'])) $st = (int)$last['status'];
+        }
+      }
+      if ($st === 1) $up++;
+      elseif ($st === 0) $down[] = $m['name'];
+      else $unknown++;
+    }
+  }
+  $flOut = ($tot > 0) ? array('up' => $up, 'total' => $tot, 'unknown' => $unknown, 'down' => $down) : null;
 }
 $wxOut = null;
 if ($nws && isset($nws['properties']['periods'])) {
