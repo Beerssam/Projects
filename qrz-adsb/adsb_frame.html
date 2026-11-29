@@ -9,14 +9,24 @@ html,body{margin:0;padding:0;background:#ffffff;overflow:hidden}
 iframe{border:0;transform-origin:0 0;display:block}
 </style>
 <script>
-// Frame the dashboard's #map so it FILLS the 1160x760 photo (v3):
-// 1. wait for the map inside the iframe,
-// 2. click the map's own zoom-in control twice (200 NM view -> metro view,
-//    so the aircraft markers read as planes instead of specks),
-// 3. let the zoom settle, then scale/translate the iframe with a FILL
-//    scale (Math.max) so the map covers the whole frame, cropping the
-//    page content above and below it out of the shot.
+// Frame the dashboard's #map so it FILLS the 1160x760 photo (v4):
+// 1. wait for the map inside the iframe and inject fixes into its page:
+//    tiles forced fully opaque (the zoom fade left them washed dark in
+//    headless shots) and aircraft emoji markers enlarged,
+// 2. click the map's own zoom-in control twice (200 NM view -> metro
+//    view, so the aircraft markers read as planes instead of specks),
+// 3. wait until the zoomed tiles have actually loaded, then scale and
+//    translate the iframe with a FILL scale so the map covers the
+//    whole frame, cropping the page content above and below it out.
 var W=1160,H=760,stage=0,stageAt=0,done=false;
+function tilesSettled(doc){
+  var t=doc.querySelectorAll('.leaflet-tile');
+  if(!t||t.length<4){return false;}
+  for(var i=0;i<t.length;i++){
+    if(!t[i].complete||t[i].naturalWidth===0){return false;}
+  }
+  return true;
+}
 function fit(){
   if(done){return;}
   var f=document.getElementById('dash');
@@ -27,12 +37,19 @@ function fit(){
   var m=doc.getElementById('map');
   if(!m||m.offsetWidth<=50){return;}
   if(stage===0){
+    var st=doc.createElement('style');
+    st.textContent='.leaflet-tile{opacity:1 !important;transition:none !important;}'
+      +'.leaflet-fade-anim .leaflet-tile{opacity:1 !important;}'
+      +'.adsb-marker span{font-size:34px !important;}';
+    doc.head.appendChild(st);
     var zin=doc.querySelector('.leaflet-control-zoom-in');
     if(zin){zin.click();zin.click();}
     stage=1;stageAt=Date.now();
     return;
   }
-  if(stage===1&&Date.now()-stageAt<1800){return;}
+  var waited=Date.now()-stageAt;
+  if(stage===1&&waited<2500){return;}
+  if(stage===1&&waited<10000&&!tilesSettled(doc)){return;}
   var r=m.getBoundingClientRect();
   if(r.width<100||r.height<100){return;}
   var s=Math.max(W/r.width,H/r.height);
