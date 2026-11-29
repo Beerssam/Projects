@@ -51,11 +51,11 @@ if (! empty($var1[1])) {
 <link rel="shortcut icon" href="favicon.ico" type="image/x-icon">
 <link rel="icon" href="favicon.ico" type="image/x-icon">
 <link type="text/css" rel="stylesheet" href="supermon.css">
-<link type="text/css" rel="stylesheet" href="rotator.css">
+<link type="text/css" rel="stylesheet" href="rotator.css?v=5">
 <link type="text/css" rel="stylesheet" href="jquery-ui.css">
 <script src="jquery.min.js"></script>
 <script src="jquery-ui.min.js"></script>
-<script src="rotator.js" defer></script>
+<script src="rotator.js?v=4" defer></script>
 <script type="text/javascript">
 // when DOM is ready
 //

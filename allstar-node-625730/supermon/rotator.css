@@ -5,3 +5,9 @@
 @media (max-width: 600px) {
   #rotator { font-size: 13px; white-space: normal; line-height: 1.35; padding: 5px 10px; }
 }
+
+#rotator .rot-text{animation:rot 120s linear infinite}
+@keyframes rot{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media(max-width:600px){#rotator{white-space:nowrap}}
+
+#rotator .rot-item{margin:0 35px;}
