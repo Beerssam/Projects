@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beers Fleet Directory — KF0RIZ</title>
+<style>
+  :root { --blue:#14467c; --blue-dark:#0d2f52; --ink:#1a1a1a; --muted:#5a6a7a; --card:#ffffff; --bg:#eef3f8; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background:var(--bg); color:var(--ink); }
+  header { background: linear-gradient(135deg, var(--blue), var(--blue-dark)); color:#fff; padding: 34px 20px 0; text-align:center; }
+  header h1 { margin:0 0 6px; font-size: 30px; letter-spacing:.3px; }
+  header p { margin:0 0 20px; opacity:.85; font-size:15px; }
+  nav.tabs { display:flex; justify-content:center; gap:6px; }
+  nav.tabs a { color:#cfe0f1; text-decoration:none; font-weight:700; font-size:15px; padding: 10px 26px; border-radius: 10px 10px 0 0; background: rgba(255,255,255,.12); }
+  nav.tabs a.active { background: var(--bg); color: var(--blue-dark); }
+  main { max-width: 880px; margin: 0 auto; padding: 10px 16px 30px; }
+  h2 { color: var(--blue); font-size: 19px; margin: 28px 4px 12px; border-bottom: 2px solid var(--blue); padding-bottom: 5px; }
+  .grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+  a.card { display:block; background:var(--card); border-radius: 12px; padding: 15px 16px; text-decoration:none; color:var(--ink);
+           box-shadow: 0 1px 4px rgba(13,47,82,.13); border-left: 5px solid var(--blue); transition: transform .08s ease, box-shadow .08s ease; }
+  a.card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(13,47,82,.20); }
+  .name { font-weight: 700; font-size: 16.5px; color: var(--blue-dark); }
+  .desc { font-size: 13.5px; color: var(--muted); margin-top: 3px; line-height: 1.35; }
+  .url { font-family: ui-monospace, "SF Mono", Consolas, monospace; font-size: 11.5px; color: var(--blue);
+         margin-top: 8px; word-break: break-all; user-select: all; }
+  .tag { display:inline-block; font-size: 11px; font-weight:700; letter-spacing:.4px; text-transform: uppercase;
+         background:#e3ecf5; color: var(--blue); border-radius: 20px; padding: 2px 8px; margin-top: 8px; }
+  footer { text-align:center; color: var(--muted); font-size: 13px; padding: 8px 20px 34px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Beers Fleet Directory</h1>
+  <p>Every web page running at my place, in one spot &middot; KF0RIZ &middot; Shawnee, Kansas</p>
+  <nav class="tabs">
+    <a class="active" href="index.html">Directory</a>
+    <a href="admin.html">Admin</a>
+  </nav>
+</header>
+<main>
+
+  <h2>Listen &amp; Look</h2>
+  <div class="grid">
+    <a class="card" href="https://beersradio.duckdns.org/">
+      <div class="name">Scanner Stream</div>
+      <div class="desc">My radio scanner, live — Shawnee / Kansas City area.</div>
+      <div class="url">beersradio.duckdns.org</div>
+    </a>
+    <a class="card" href="https://beerspi3.duckdns.org/status/beerspi3">
+      <div class="name">Fleet Status</div>
+      <div class="desc">Is everything up? The live status board for all my servers.</div>
+      <div class="url">beerspi3.duckdns.org/status/beerspi3</div>
+    </a>
+    <a class="card" href="https://625731.nodes.allstarlink.org/adsb.png">
+      <div class="name">Live Aircraft</div>
+      <div class="desc">Planes over Kansas City — snapshot refreshed every couple of minutes.</div>
+      <div class="url">625731.nodes.allstarlink.org/adsb.png</div>
+    </a>
+  </div>
+
+  <h2>The Radios — Node 625730</h2>
+  <div class="grid">
+    <a class="card" href="https://625730.nodes.allstarlink.org/">
+      <div class="name">Node Home</div>
+      <div class="desc">Main entrance to my AllStar node.</div>
+      <div class="url">625730.nodes.allstarlink.org</div>
+    </a>
+    <a class="card" href="https://625730.nodes.allstarlink.org/allscan/">
+      <div class="name">Node AllScan</div>
+      <div class="desc">See who the node is hearing and connected to.</div>
+      <div class="url">625730.nodes.allstarlink.org/allscan/</div>
+    </a>
+    <a class="card" href="https://625730.nodes.allstarlink.org/allmon3/">
+      <div class="name">Node AllMon3</div>
+      <div class="desc">Connection monitor for the node.</div>
+      <div class="url">625730.nodes.allstarlink.org/allmon3/</div>
+    </a>
+    <a class="card" href="https://625730.nodes.allstarlink.org/supermon/">
+      <div class="name">Node Supermon</div>
+      <div class="desc">The classic connection monitor.</div>
+      <div class="url">625730.nodes.allstarlink.org/supermon/</div>
+    </a>
+    <a class="card" href="https://625730.nodes.allstarlink.org/dvswitch/">
+      <div class="name">DVSwitch Dashboard</div>
+      <div class="desc">Digital modes (DMR, YSF, P25, NXDN, M17) at a glance.</div>
+      <div class="url">625730.nodes.allstarlink.org/dvswitch/</div>
+    </a>
+    <a class="card" href="https://625730.nodes.allstarlink.org/dvswitch-control.html">
+      <div class="name">DVSwitch Control</div>
+      <div class="desc">My custom control page for the digital modes.</div>
+      <div class="url">625730.nodes.allstarlink.org/dvswitch-control.html</div>
+    </a>
+    <a class="card" href="https://625730.nodes.allstarlink.org/modeswitch/">
+      <div class="name">Mode Switch</div>
+      <div class="desc">Switch the node's digital mode and talkgroup.</div>
+      <div class="url">625730.nodes.allstarlink.org/modeswitch/</div>
+      <span class="tag">Login required</span>
+    </a>
+    <a class="card" href="https://625730.nodes.allstarlink.org/huc/">
+      <div class="name">hUC Web Console</div>
+      <div class="desc">Listen and talk through the node from a browser.</div>
+      <div class="url">625730.nodes.allstarlink.org/huc/</div>
+      <span class="tag">Login required</span>
+    </a>
+    <a class="card" href="https://625730.nodes.allstarlink.org/dashboard/">
+      <div class="name">Node Cockpit</div>
+      <div class="desc">Admin console for the node's computer.</div>
+      <div class="url">625730.nodes.allstarlink.org/dashboard/</div>
+      <span class="tag">Login required</span>
+    </a>
+  </div>
+
+  <h2>The Radios — Hub 625731 &amp; Mobile Hotspot</h2>
+  <div class="grid">
+    <a class="card" href="https://625731.nodes.allstarlink.org/">
+      <div class="name">Hub Home</div>
+      <div class="desc">Main entrance to the second node — the AI hub.</div>
+      <div class="url">625731.nodes.allstarlink.org</div>
+    </a>
+    <a class="card" href="https://625731.nodes.allstarlink.org/ai-dashboard/">
+      <div class="name">AI Dashboard</div>
+      <div class="desc">The voice AI that answers on the radio — status, replies, and controls.</div>
+      <div class="url">625731.nodes.allstarlink.org/ai-dashboard/</div>
+      <span class="tag">Login required</span>
+    </a>
+    <a class="card" href="https://625731.nodes.allstarlink.org/allscan/">
+      <div class="name">Hub AllScan</div>
+      <div class="desc">See who the hub is hearing and connected to.</div>
+      <div class="url">625731.nodes.allstarlink.org/allscan/</div>
+    </a>
+    <a class="card" href="https://625731.nodes.allstarlink.org/allmon3/">
+      <div class="name">Hub AllMon3</div>
+      <div class="desc">Connection monitor for the hub.</div>
+      <div class="url">625731.nodes.allstarlink.org/allmon3/</div>
+    </a>
+    <a class="card" href="http://beershome.duckdns.org:8083/">
+      <div class="name">CDM1250 Hotspot</div>
+      <div class="desc">The big mobile radio's hotspot page.</div>
+      <div class="url">beershome.duckdns.org:8083</div>
+    </a>
+    <a class="card" href="https://pi-star.freeddns.org/">
+      <div class="name">Mobile Hotspot (WPSD)</div>
+      <div class="desc">Dashboard for my portable Pi-Star hotspot.</div>
+      <div class="url">pi-star.freeddns.org</div>
+      <span class="tag">Login required</span>
+    </a>
+    <a class="card" href="https://pi-star.freeddns.org/battery/">
+      <div class="name">Hotspot Battery</div>
+      <div class="desc">Battery, signal, and radio status for the portable hotspot.</div>
+      <div class="url">pi-star.freeddns.org/battery/</div>
+      <span class="tag">Login required</span>
+    </a>
+  </div>
+
+  <h2>House Servers</h2>
+  <div class="grid">
+    <a class="card" href="https://beershome.ddns.net/guacamole/">
+      <div class="name">Guacamole</div>
+      <div class="desc">Remote control for all my machines, right in a browser.</div>
+      <div class="url">beershome.ddns.net/guacamole/</div>
+      <span class="tag">Login required</span>
+    </a>
+    <a class="card" href="https://beershome.duckdns.org/">
+      <div class="name">OpenTAK Server</div>
+      <div class="desc">TAK login — maps, tracking, ships and aircraft feeds.</div>
+      <div class="url">beershome.duckdns.org</div>
+      <span class="tag">Login required</span>
+    </a>
+    <a class="card" href="https://beersphotos.duckdns.org/">
+      <div class="name">Photos (Immich)</div>
+      <div class="desc">My photo and video library.</div>
+      <div class="url">beersphotos.duckdns.org</div>
+      <span class="tag">Login required</span>
+    </a>
+    <a class="card" href="https://beerspi3.duckdns.org/dashboard">
+      <div class="name">Kuma Admin</div>
+      <div class="desc">Behind the curtain of the Fleet Status board.</div>
+      <div class="url">beerspi3.duckdns.org/dashboard</div>
+      <span class="tag">Login required</span>
+    </a>
+  </div>
+
+</main>
+<footer>Run out of a very ordinary house in Shawnee, KS &middot; 73 de KF0RIZ</footer>
+</body>
+</html>
