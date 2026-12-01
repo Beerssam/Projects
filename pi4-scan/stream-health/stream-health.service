@@ -1,0 +1,14 @@
+[Unit]
+Description=Per-stream health endpoint for Uptime Kuma (Pi4 scanner)
+After=network.target icecast2.service
+Wants=icecast2.service
+
+[Service]
+ExecStart=/usr/bin/python3 /usr/local/bin/stream-health.py
+Restart=always
+RestartSec=5
+User=nobody
+Group=nogroup
+
+[Install]
+WantedBy=multi-user.target
