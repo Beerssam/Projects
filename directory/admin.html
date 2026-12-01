@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin — Beers Fleet Directory — KF0RIZ</title>
+<style>
+  :root { --blue:#14467c; --blue-dark:#0d2f52; --ink:#1a1a1a; --muted:#5a6a7a; --card:#ffffff; --bg:#eef3f8; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background:var(--bg); color:var(--ink); }
+  header { background: linear-gradient(135deg, var(--blue), var(--blue-dark)); color:#fff; padding: 34px 20px 0; text-align:center; }
+  header h1 { margin:0 0 6px; font-size: 30px; letter-spacing:.3px; }
+  header p { margin:0 0 20px; opacity:.85; font-size:15px; }
+  nav.tabs { display:flex; justify-content:center; gap:6px; }
+  nav.tabs a { color:#cfe0f1; text-decoration:none; font-weight:700; font-size:15px; padding: 10px 26px; border-radius: 10px 10px 0 0; background: rgba(255,255,255,.12); }
+  nav.tabs a.active { background: var(--bg); color: var(--blue-dark); }
+  main { max-width: 880px; margin: 0 auto; padding: 10px 16px 30px; }
+  h2 { color: var(--blue); font-size: 19px; margin: 28px 4px 12px; border-bottom: 2px solid var(--blue); padding-bottom: 5px; }
+  .note { margin:0 4px 12px; color: var(--muted); font-size: 13.5px; }
+  .grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+  a.card, div.card { display:block; background:var(--card); border-radius: 12px; padding: 15px 16px; text-decoration:none; color:var(--ink);
+           box-shadow: 0 1px 4px rgba(13,47,82,.13); border-left: 5px solid var(--blue); }
+  a.card { transition: transform .08s ease, box-shadow .08s ease; }
+  a.card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(13,47,82,.20); }
+  div.card { border-left-color: var(--muted); }
+  .name { font-weight: 700; font-size: 16.5px; color: var(--blue-dark); }
+  .desc { font-size: 13.5px; color: var(--muted); margin-top: 3px; line-height: 1.35; }
+  .url { font-family: ui-monospace, "SF Mono", Consolas, monospace; font-size: 11.5px; color: var(--blue);
+         margin-top: 8px; word-break: break-all; user-select: all; }
+  .bigid { font-family: ui-monospace, "SF Mono", Consolas, monospace; font-size: 22px; font-weight: 700; color: var(--blue-dark);
+           margin-top: 6px; letter-spacing: 1px; user-select: all; }
+  .tag { display:inline-block; font-size: 11px; font-weight:700; letter-spacing:.4px; text-transform: uppercase;
+         background:#e3ecf5; color: var(--blue); border-radius: 20px; padding: 2px 8px; margin-top: 8px; }
+  footer { text-align:center; color: var(--muted); font-size: 13px; padding: 8px 20px 34px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Beers Fleet Directory</h1>
+  <p>Admin — the control boards &middot; KF0RIZ &middot; Shawnee, Kansas</p>
+  <nav class="tabs">
+    <a href="index.html">Directory</a>
+    <a class="active" href="admin.html">Admin</a>
+  </nav>
+</header>
+<main>
+
+  <h2>ZeroTier Control Boards</h2>
+  <p class="note">These only work on the home network or ZeroTier — no public door exists for them, on purpose.</p>
+  <div class="grid">
+    <a class="card" href="http://10.167.65.66:9090/">
+      <div class="name">Nextcloud</div>
+      <div class="desc">My files, on the tower.</div>
+      <div class="url">10.167.65.66:9090</div>
+      <span class="tag">Login required</span>
+    </a>
+    <a class="card" href="http://10.167.65.66:58243/">
+      <div class="name">Ham Phone</div>
+      <div class="desc">The desk phone's web page, through the ZeroTier door on the tower.</div>
+      <div class="url">10.167.65.66:58243</div>
+    </a>
+    <a class="card" href="https://beerswifi.duckdns.org/">
+      <div class="name">Travel Router</div>
+      <div class="desc">Admin page for the GL.iNet travel router (name resolves over ZeroTier).</div>
+      <div class="url">beerswifi.duckdns.org</div>
+      <span class="tag">Login required</span>
+    </a>
+    <a class="card" href="http://10.167.65.134:3000/">
+      <div class="name">Router AdGuard</div>
+      <div class="desc">Ad-blocking dashboard on the travel router.</div>
+      <div class="url">10.167.65.134:3000</div>
+      <span class="tag">Login required</span>
+    </a>
+    <div class="card">
+      <div class="name">Mumble Voice</div>
+      <div class="desc">Not a web page — voice server on the tower, in any Mumble app.</div>
+      <div class="url">10.167.65.66 : 64738</div>
+    </div>
+  </div>
+
+  <h2>RustDesk</h2>
+  <p class="note">Tap an ID to select it, copy, and paste into RustDesk on any computer or phone.</p>
+  <div class="grid">
+    <div class="card">
+      <div class="name">Tower (Home-server)</div>
+      <div class="desc">The main server's desktop — with sound.</div>
+      <div class="bigid">182010285</div>
+    </div>
+    <div class="card">
+      <div class="name">Pi5 (fallback)</div>
+      <div class="desc">The old server — currently powered off; this ID wakes up if it ever returns.</div>
+      <div class="bigid">120484468</div>
+    </div>
+    <a class="card" href="https://rustdesk.com/web/">
+      <div class="name">RustDesk Web Client</div>
+      <div class="desc">RustDesk's own browser client — no install. Works, but it's their plainest client; the apps are better, and Guacamole (main page) is the better in-browser door to the tower.</div>
+      <div class="url">rustdesk.com/web</div>
+    </a>
+  </div>
+
+</main>
+<footer>Run out of a very ordinary house in Shawnee, KS &middot; 73 de KF0RIZ</footer>
+</body>
+</html>
