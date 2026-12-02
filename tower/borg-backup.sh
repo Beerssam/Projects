@@ -14,6 +14,7 @@
 # /var/log/borg-backup.log.
 
 set -u
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 export BORG_REPO='borg@192.168.1.142:/srv/borg/tower'
 export BORG_RSH='ssh -i /root/.ssh/borg-backup'
 
