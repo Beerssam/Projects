@@ -11,6 +11,10 @@
 # afterwards physically frees chunks no remaining archive references.
 
 set -u
+# Cron runs with a minimal PATH that lacks /usr/sbin, where runuser
+# lives -- export the full path or the runuser calls below fail with
+# "command not found" (bit the first automatic run, Dec 3 2026).
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 REPO=/srv/borg/tower
 
 runuser -u borg -- borg prune \
