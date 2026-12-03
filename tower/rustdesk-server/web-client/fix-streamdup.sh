@@ -1,23 +1,23 @@
 #!/bin/bash
-# fix-streamdup.sh -- Debian's nginx.conf already carries a stream{}
-# block (including /etc/nginx/stream.conf.d/*.conf), so the v1 setup
-# script's own stream{} wrapper registered as a duplicate and nginx -t
-# stopped it before any reload. This removes the v1 pieces, drops the
-# two server blocks into the stream.conf.d directory Debian already
-# includes, then finishes the remaining steps (reload, REDIRECT rules).
-# Run once, on the TOWER.
+# fix-streamdup.sh -- v2. The tower's nginx.conf (inherited from the Pi5)
+# already carries a stream{} block including /etc/nginx/streams-enabled/*,
+# so the v1 setup script's own stream{} wrapper registered as a duplicate
+# and nginx -t stopped it before any reload. This removes the v1 pieces,
+# drops the two server blocks into the streams-enabled directory the
+# existing block already includes, then finishes the remaining steps
+# (reload, REDIRECT rules). Run once, on the TOWER.
 set -euo pipefail
 
-# 1) remove the v1 pieces (include line + standalone stream file)
+# 1) remove any v1 pieces (include line + standalone stream file)
 sudo sed -i '/rustdesk-stream\.conf/d' /etc/nginx/nginx.conf
 sudo rm -f /etc/nginx/rustdesk-stream.conf
 
-# 2) confirm Debian's stream include dir is really there
-grep -q 'stream.conf.d' /etc/nginx/nginx.conf || {
-  echo "ERROR: no stream.conf.d include in nginx.conf -- stop and report." >&2
+# 2) confirm the existing stream include dir is really there
+grep -q 'streams-enabled' /etc/nginx/nginx.conf || {
+  echo "ERROR: no streams-enabled include in nginx.conf -- stop and report." >&2
   exit 1
 }
-sudo mkdir -p /etc/nginx/stream.conf.d
+sudo mkdir -p /etc/nginx/streams-enabled
 
 # 3) cert lineage
 LINEAGE=$(sudo ls /etc/letsencrypt/live | grep '^beershome\.ddns\.net' | head -1)
@@ -27,8 +27,8 @@ CERT=/etc/letsencrypt/live/$LINEAGE/fullchain.pem
 KEY=/etc/letsencrypt/live/$LINEAGE/privkey.pem
 sudo test -f "$CERT" && sudo test -f "$KEY"
 
-# 4) server blocks (no stream{} wrapper -- Debian's block provides it)
-sudo tee /etc/nginx/stream.conf.d/rustdesk.conf >/dev/null <<EOF
+# 4) server blocks (no stream{} wrapper -- nginx.conf's block provides it)
+sudo tee /etc/nginx/streams-enabled/rustdesk.conf >/dev/null <<EOF
 # RustDesk web-client TLS front door (Dec 3 2026)
 server {
     listen 22118 ssl;
