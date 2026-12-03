@@ -59,8 +59,9 @@ assert s2 != s and "firebase" not in s2.lower(), "firebase strip failed"
 open(p, "w").write(s2)
 c = "/src/rustdesk/flutter/web/js/src/connection.ts"
 t = open(c).read()
-assert "\\ntestDelay();\\n" in t, "testDelay call not found"
-t = t.replace("\\ntestDelay();\\n", "\\n/* testDelay disabled: self-hosted build */\\n", 1)
+t2 = re.sub(r"function testDelay\\(\\) \\{.*?\\n\\}", "function testDelay() { /* self-hosted build: probes removed */ }", t, flags=re.S)
+assert t2 != t, "testDelay function not found"
+t = t2
 open(c, "w").write(t)
 print("clean patches applied")
 PYEOF
