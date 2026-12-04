@@ -43,6 +43,14 @@
 # decoder handoff (drop + ack the batch, request a fresh key frame
 # when the decoder lands), try/catch the per-message dispatch, and
 # make the receive timeout non-fatal.
+# v6 -- v5 changed nothing visible, so stop diagnosing blind (Sam's
+# call): a log tap inside globals.js mirrors the page's console
+# (log/error/warn), window.onerror and unhandled rejections to a
+# same-origin beacon URL; the container's nginx access log records
+# each line, readable on the tower with docker logs. Also marks the
+# first received video batch in connection.ts, so one test session
+# shows, in order: decoder loaded? frames dispatched? decode timings?
+# dispatch errors? -- from the browser's own mouth.
 # The engine's event channel (connection_ready, peer_info, onRgba) already
 # matches the Dart side, so these five cases should complete the circuit.
 import sys
@@ -140,6 +148,49 @@ anchor_imp = 'import { checkIfRetry, version } from "./gen_js_from_hbb";'
 if src.count(anchor_imp) != 1:
     sys.exit("ERROR: gen_js_from_hbb import anchor found %d times (expected 1). Aborting." % src.count(anchor_imp))
 src = src.replace(anchor_imp, 'import { checkIfRetry, version, LANGS } from "./gen_js_from_hbb";')
+
+# --- v6: the log tap. Inserted right after the imports so it is live
+# before any engine code logs. Beacons go to a RELATIVE 'rdlog' URL:
+# from /rustdesk/ it reaches the container as /rdlog, from the root
+# test vhost as /rdlog -- either way the container's nginx access log
+# records the full request line, message included (the 404 is fine).
+anchor_tap = 'import { checkIfRetry, version, LANGS } from "./gen_js_from_hbb";'
+insert_tap = anchor_tap + """
+
+// --- log tap (v6): mirror console + page errors to the container's
+// nginx access log via a beacon image, so a phone session's console
+// can be read on the tower with docker logs rustdesk-web-client.
+(function () {
+  try {
+    var send = function (line) {
+      try {
+        var img = new Image();
+        img.src = 'rdlog?m=' + encodeURIComponent(String(line).slice(0, 300));
+      } catch (e) {}
+    };
+    ['log', 'error', 'warn'].forEach(function (level) {
+      var orig = console[level] ? console[level].bind(console) : function () {};
+      console[level] = function () {
+        try {
+          var parts = [];
+          for (var i = 0; i < arguments.length; i++) {
+            var a = arguments[i];
+            parts.push(typeof a === 'string' ? a : (a && a.message ? a.message : String(a)));
+          }
+          send(level + ': ' + parts.join(' '));
+        } catch (e) {}
+        orig.apply(null, arguments);
+      };
+    });
+    window.addEventListener('error', function (ev) { send('window.onerror: ' + (ev.message || ev.type)); });
+    window.addEventListener('unhandledrejection', function (ev) { send('unhandledrejection: ' + (ev.reason && ev.reason.message ? ev.reason.message : String(ev.reason))); });
+    send('logtap: installed');
+  } catch (e) {}
+})();
+"""
+if src.count(anchor_tap) != 1:
+    sys.exit("ERROR: log tap anchor found %d times (expected 1). Aborting." % src.count(anchor_tap))
+src = src.replace(anchor_tap, insert_tap)
 
 # --- v4 section 1: _getByName -- the missing read vocabulary, inserted
 # before the 'image_quality' case.
@@ -343,7 +394,7 @@ if src.count(anchor_set4) != 1:
     sys.exit("ERROR: setByName 'input_os_password' anchor found %d times (expected 1). Aborting." % src.count(anchor_set4))
 src = src.replace(anchor_set4, insert_set4)
 
-for needle in ("case 'options':", "session_add_sync", "session_start", "session_close", "window.onRgba(0,", "if (false) { // GL readback", "option:user:default", "option:session", "case 'langs'", "alternative_codecs", "case 'cursor'", "flutter_key_event", "userdefault:", "LANGS } from"):
+for needle in ("case 'options':", "session_add_sync", "session_start", "session_close", "window.onRgba(0,", "if (false) { // GL readback", "option:user:default", "option:session", "case 'langs'", "alternative_codecs", "case 'cursor'", "flutter_key_event", "userdefault:", "LANGS } from", "logtap: installed"):
     if needle not in src:
         sys.exit("ERROR: post-patch check failed, missing: %s" % needle)
 
@@ -431,7 +482,24 @@ if conn.count(anchor_ld) != 1:
     sys.exit("ERROR: loadVideoDecoder anchor found %d times (expected 1). Aborting." % conn.count(anchor_ld))
 conn = conn.replace(anchor_ld, anchor_ld + "      this.refresh();\n")
 
-for needle in ("msgLoop dispatch error", "Decoder still loading", "this.refresh();"):
+# (e) v6: mark the first received video batch in the console (the log
+# tap mirrors it to the tower), so a test session proves whether frame
+# batches are dispatched at all.
+anchor_ff = """    if (!this._firstFrame) {
+      this.msgbox("", "", "");
+      this._firstFrame = true;
+    }
+"""
+if conn.count(anchor_ff) != 1:
+    sys.exit("ERROR: first-frame anchor found %d times (expected 1). Aborting." % conn.count(anchor_ff))
+conn = conn.replace(anchor_ff, """    if (!this._firstFrame) {
+      this.msgbox("", "", "");
+      this._firstFrame = true;
+      console.log("videoframe-first: first video batch dispatched");
+    }
+""")
+
+for needle in ("msgLoop dispatch error", "Decoder still loading", "this.refresh();", "videoframe-first"):
     if needle not in conn:
         sys.exit("ERROR: post-patch check failed on connection.ts, missing: %s" % needle)
 open(CONN_PATH, "w").write(conn)
