@@ -30,6 +30,19 @@
 # the whole missing vocabulary with localStorage/engine-truth semantics,
 # plus shadow fixes for two shape bugs in cases that did exist (login's
 # remember flag, switch_display's argument).
+# v5 -- the complete re-audit (sixth investigation) proved every link
+# from the server's encoder decision to the socket, and from onRgba to
+# the compositor. The one segment never observed working is the
+# engine's receive loop surviving to decode a real frame, and it has
+# two silent killers: (1) handleVideoFrame uses _videoDecoder without
+# checking it exists -- the decoder loads async, so an early frame
+# throws a TypeError inside msgLoop, which has no try/catch, and the
+# session's only inbound loop dies while outbound input keeps working;
+# (2) websock.next() rejects after 12 s of inbound silence, with the
+# same fatal result. v5 hardens connection.ts/websock.ts: guard the
+# decoder handoff (drop + ack the batch, request a fresh key frame
+# when the decoder lands), try/catch the per-message dispatch, and
+# make the receive timeout non-fatal.
 # The engine's event channel (connection_ready, peer_info, onRgba) already
 # matches the Dart side, so these five cases should complete the circuit.
 import sys
@@ -352,3 +365,99 @@ yuv = yuv.replace(anchor_yuv, anchor_yuv + """
   for (let i = 0; i < out.length; i += 4) { var tb = out[i]; out[i] = out[i + 2]; out[i + 2] = tb; }""")
 open(YUV_PATH, "w").write(yuv)
 print("bridge patch applied to yuv.js: BGR output swapped to RGB")
+
+# --- v5: connection.ts -- harden the receive loop and the decoder
+# handoff (see header). All anchors verified unique against the pinned
+# upstream file.
+CONN_PATH = sys.argv[3] if len(sys.argv) > 3 else "/src/rustdesk/flutter/web/js/src/connection.ts"
+conn = open(CONN_PATH).read()
+if "msgLoop dispatch error" in conn:
+    sys.exit("ERROR: connection.ts already contains the v5 hardening -- already patched. Aborting.")
+
+# (a) msgLoop: open a try around the per-message dispatch.
+anchor_loop_head = """  async msgLoop() {
+    while (true) {
+      const msg = (await this._ws?.next()) as message.Message;
+"""
+if conn.count(anchor_loop_head) != 1:
+    sys.exit("ERROR: msgLoop head anchor found %d times (expected 1). Aborting." % conn.count(anchor_loop_head))
+conn = conn.replace(anchor_loop_head, anchor_loop_head + "      try {\n")
+
+# (b) msgLoop: close the try with a log-and-continue catch at the end
+# of the dispatch chain.
+anchor_loop_tail = """      } else if (msg?.audio_frame) {
+        globals.playAudio(msg?.audio_frame.data);
+      }
+    }
+  }
+"""
+if conn.count(anchor_loop_tail) != 1:
+    sys.exit("ERROR: msgLoop tail anchor found %d times (expected 1). Aborting." % conn.count(anchor_loop_tail))
+conn = conn.replace(anchor_loop_tail, """      } else if (msg?.audio_frame) {
+        globals.playAudio(msg?.audio_frame.data);
+      }
+      } catch (e) {
+        // One bad message must not end the session: the dispatch runs
+        // inside the receive loop, and an uncaught throw here used to
+        // kill it silently (input kept working, picture never came).
+        console.error("msgLoop dispatch error, continuing:", e);
+      }
+    }
+  }
+""")
+
+# (c) handleVideoFrame: the decoder loads async; an early frame batch
+# used to throw on dec.processFrame and take the loop with it. Drop
+# and ack the batch instead.
+anchor_hvf = """    if (vf.vp9s) {
+      const dec = this._videoDecoder;
+"""
+if conn.count(anchor_hvf) != 1:
+    sys.exit("ERROR: handleVideoFrame anchor found %d times (expected 1). Aborting." % conn.count(anchor_hvf))
+conn = conn.replace(anchor_hvf, anchor_hvf + """      if (!dec) {
+        // Decoder still loading: ack the batch and drop it. A fresh
+        // key frame is requested when the decoder lands (below).
+        this.sendVideoReceived();
+        return;
+      }
+""")
+
+# (d) When the decoder does land, request a fresh key frame so the
+# stream resyncs into a live decoder even if early batches were dropped.
+anchor_ld = """      this._videoDecoder = decoder;
+      console.log("vp9 loaded");
+"""
+if conn.count(anchor_ld) != 1:
+    sys.exit("ERROR: loadVideoDecoder anchor found %d times (expected 1). Aborting." % conn.count(anchor_ld))
+conn = conn.replace(anchor_ld, anchor_ld + "      this.refresh();\n")
+
+for needle in ("msgLoop dispatch error", "Decoder still loading", "this.refresh();"):
+    if needle not in conn:
+        sys.exit("ERROR: post-patch check failed on connection.ts, missing: %s" % needle)
+open(CONN_PATH, "w").write(conn)
+print("bridge patch applied to connection.ts: receive loop hardened, decoder handoff guarded")
+
+# --- v5: websock.ts -- the 12 s receive timeout must not reject; a
+# rejection used to kill msgLoop after any quiet stretch. Keep waiting
+# (the socket's close event is the real end-of-session signal).
+WS_PATH = sys.argv[4] if len(sys.argv) > 4 else "/src/rustdesk/flutter/web/js/src/websock.ts"
+ws = open(WS_PATH).read()
+if "Idle line, not a dead one" in ws:
+    sys.exit("ERROR: websock.ts already contains the v5 timeout fix -- already patched. Aborting.")
+anchor_ws = """        if (new Date().getTime() > tm0 + timeout) {
+          reject("Timeout");
+        } else {
+"""
+if ws.count(anchor_ws) != 1:
+    sys.exit("ERROR: websock timeout anchor found %d times (expected 1). Aborting." % ws.count(anchor_ws))
+ws = ws.replace(anchor_ws, """        if (new Date().getTime() > tm0 + timeout) {
+          // Idle line, not a dead one: keep waiting for the next
+          // message instead of rejecting. The native client has no
+          // receive timeout; the rejection used to kill the session's
+          // receive loop after 12 quiet seconds.
+          tm0 = new Date().getTime();
+          setTimeout(() => func(resolve, reject, tm0), 1);
+        } else {
+""")
+open(WS_PATH, "w").write(ws)
+print("bridge patch applied to websock.ts: receive timeout no longer fatal")
