@@ -63,6 +63,14 @@
 # Rust FFI delivers them. (The frame path reads no platform getter,
 # so this is proven for the toolbar/exception; the picture verdict
 # still comes from the test, with the tap watching.)
+# v8 -- v7 verified live Dec 4 (headless exception GONE from the log).
+# But the same session exposed a v5 self-inflicted wound: the
+# decoder-load callback's refresh() sent on a still-CONNECTING socket
+# (warm cache made the decoder instant) and threw uncaught; that
+# session never dispatched a frame. v8 removes the refresh call.
+# Also verified in passing: v5's websock next() timeout edit is
+# genuinely in the patched source; the one 'Timeout' rejection still
+# seen comes from websock's connect() promise, a different site.
 # The engine's event channel (connection_ready, peer_info, onRgba) already
 # matches the Dart side, so these five cases should complete the circuit.
 import sys
@@ -490,7 +498,7 @@ if conn.count(anchor_hvf) != 1:
     sys.exit("ERROR: handleVideoFrame anchor found %d times (expected 1). Aborting." % conn.count(anchor_hvf))
 conn = conn.replace(anchor_hvf, anchor_hvf + """      if (!dec) {
         // Decoder still loading: ack the batch and drop it. A fresh
-        // key frame is requested when the decoder lands (below).
+        // dropped batches self-heal at the next key frame.
         this.sendVideoReceived();
         return;
       }
@@ -503,7 +511,15 @@ anchor_ld = """      this._videoDecoder = decoder;
 """
 if conn.count(anchor_ld) != 1:
     sys.exit("ERROR: loadVideoDecoder anchor found %d times (expected 1). Aborting." % conn.count(anchor_ld))
-conn = conn.replace(anchor_ld, anchor_ld + "      this.refresh();\n")
+# v8: v5 added a this.refresh() call here; the Dec 4 12:33 live log
+# caught it firing from the decoder-load callback BEFORE the socket
+# finished connecting (warm decoder cache) -- 'Failed to execute
+# send on WebSocket: Still in CONNECTING state', uncaught, and that
+# session never dispatched a frame. The refresh was speculative
+# insurance; the server sends a key frame at login regardless, so the
+# call is REMOVED, not replaced. The anchor is still asserted so a
+# changed upstream callback fails loudly instead of passing silently.
+pass  # anchor asserted above; no edit at this site anymore
 
 # (e) v6: mark the first received video batch in the console (the log
 # tap mirrors it to the tower), so a test session proves whether frame
@@ -522,7 +538,7 @@ conn = conn.replace(anchor_ff, """    if (!this._firstFrame) {
     }
 """)
 
-for needle in ("msgLoop dispatch error", "Decoder still loading", "this.refresh();", "videoframe-first"):
+for needle in ("msgLoop dispatch error", "Decoder still loading", "videoframe-first"):
     if needle not in conn:
         sys.exit("ERROR: post-patch check failed on connection.ts, missing: %s" % needle)
 open(CONN_PATH, "w").write(conn)
