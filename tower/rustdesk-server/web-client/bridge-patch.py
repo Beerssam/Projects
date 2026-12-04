@@ -21,6 +21,15 @@
 # faithfully paints transparent black). Force the WASM worker conversion
 # path instead, and fix that path's byte order: yuv420_rgb24_std writes
 # B,G,R while Dart expects R,G,B (proven by executing the real yuv.wasm).
+# v4 -- the exhaustive bridge census: of 66 getByName/setByName names the
+# 1.3.2 Dart layer emits, 45 had no engine case at all. Every missing read
+# returned '' (Display-page radios all unselected, Language list empty,
+# home-page status throwing on jsonDecode('')) and every missing write
+# was silently dropped (settings taps doing nothing, the peer cursor
+# pushes behind Sam's "broken image mouse" discarded). v4 implements
+# the whole missing vocabulary with localStorage/engine-truth semantics,
+# plus shadow fixes for two shape bugs in cases that did exist (login's
+# remember flag, switch_display's argument).
 # The engine's event channel (connection_ready, peer_info, onRgba) already
 # matches the Dart side, so these five cases should complete the circuit.
 import sys
@@ -70,6 +79,21 @@ insert_set = """    case 'options': {
     case 'session_close':
       close();
       break;
+    case 'login':
+      // Shadows the original case below (a switch runs the first match):
+      // Dart sends remember as a JSON boolean; the original tested
+      // == 'true' and never matched, so remember-me never persisted.
+      value = JSON.parse(value);
+      curConn.setRemember(value.remember === true || value.remember == 'true');
+      curConn.login(value.password);
+      break;
+    case 'switch_display': {
+      // Shadows the original: Dart sends JSON {value:[n]}; the engine
+      // wants the bare display number.
+      try { const sd = JSON.parse(value); curConn.switchDisplay(Array.isArray(sd.value) ? sd.value[0] : sd.value); }
+      catch (e) { curConn.switchDisplay(value); }
+      break;
+    }
 """ + anchor_set
 if src.count(anchor_set) != 1:
     sys.exit("ERROR: setByName 'connect' anchor found %d times (expected 1). Aborting." % src.count(anchor_set))
@@ -97,7 +121,216 @@ if src.count(anchor_gl) != 1:
     sys.exit("ERROR: WebGL sink anchor found %d times (expected 1). Aborting." % src.count(anchor_gl))
 src = src.replace(anchor_gl, "if (false) { // GL readback on a detached canvas returns zeros on target browsers; use the WASM worker path")
 
-for needle in ("case 'options':", "session_add_sync", "session_start", "session_close", "window.onRgba(0,", "if (false) { // GL readback"):
+# --- v4 section 0: globals.js must see the generated language table
+# for the 'langs' case below.
+anchor_imp = 'import { checkIfRetry, version } from "./gen_js_from_hbb";'
+if src.count(anchor_imp) != 1:
+    sys.exit("ERROR: gen_js_from_hbb import anchor found %d times (expected 1). Aborting." % src.count(anchor_imp))
+src = src.replace(anchor_imp, 'import { checkIfRetry, version, LANGS } from "./gen_js_from_hbb";')
+
+# --- v4 section 1: _getByName -- the missing read vocabulary, inserted
+# before the 'image_quality' case.
+anchor_get4 = """    case 'image_quality':
+      return curConn.getImageQuality();
+"""
+insert_get4 = """    case 'option:toggle':
+      // Dart 1.3.2 name for the engine's 'toggle_option'. Dart's option
+      // keys are underscore-form; the engine stores them dash-form.
+      return curConn ? (curConn.getOption(String(arg).replace(/_/g, '-')) || false) : false;
+    case 'option:session': {
+      // Session options: 'image_quality' lives on the connection; the
+      // rest are read back from the store the setByName case writes,
+      // falling back to the connection's own option map.
+      if (arg == 'image_quality') {
+        if (curConn) return curConn.getImageQuality();
+        return localStorage.getItem('session:image_quality') || '';
+      }
+      const sget = localStorage.getItem('session:' + arg);
+      if (sget !== null) return sget;
+      if (curConn) {
+        const cval = curConn.getOption(String(arg).replace(/_/g, '-'));
+        if (cval !== undefined && cval !== null) return cval;
+      }
+      return '';
+    }
+    case 'option:user:default':
+      // Display settings page (view style / scroll style / image quality
+      // / codec / 'Y' bools). Plain localStorage, namespaced.
+      return localStorage.getItem('userdefault:' + arg);
+    case 'option:local':
+      // Same flat storage the engine's 'option' case already uses.
+      return localStorage.getItem(arg);
+    case 'option:flutter:peer':
+      return localStorage.getItem('flutter:peer:' + arg);
+    case 'option:flutter:local':
+      return localStorage.getItem('flutter:local:' + arg);
+    case 'option:peer': {
+      // Per-peer stored options (alias, ...): the peers store is the
+      // engine's own per-peer map. arg is JSON {id, name}.
+      try {
+        const pq = JSON.parse(arg);
+        const pv = (getPeers()[pq.id] || {})[pq.name];
+        if (pv === undefined || pv === null) return '';
+        return typeof pv === 'string' ? pv : JSON.stringify(pv);
+      } catch (e) { return ''; }
+    }
+    case 'fav':
+      return localStorage.getItem('fav') || '[]';
+    case 'langs': {
+      // Dart jsonDecodes this into [[code, name], ...] for the Language
+      // combobox. Codes come from the generated translation table;
+      // names are the languages' own names for themselves.
+      const langNames = { en: 'English', de: 'Deutsch', fr: 'Français', es: 'Español', it: 'Italiano', pt: 'Português', ru: 'Русский', zh: '简体中文', tw: '繁體中文', ja: '日本語', ko: '한국어', hu: 'Magyar', nl: 'Nederlands', pl: 'Polski', uk: 'Українська', tr: 'Türkçe', cs: 'Čeština', da: 'Dansk', fi: 'Suomi', sv: 'Svenska', el: 'Ελληνικά', ar: 'العربية', fa: 'فارسی', th: 'ไทย', vi: 'Tiếng Việt', id: 'Bahasa Indonesia', bg: 'Български', sr: 'Српски', hr: 'Hrvatski', sk: 'Slovenčina', lt: 'Lietuvių', lv: 'Latviešu', et: 'Eesti', ro: 'Română' };
+      try { return Object.keys(LANGS).map(k => [k, langNames[k] || k]); } catch (e) { return [['en', 'English']]; }
+    }
+    case 'api_server':
+      return localStorage.getItem('api-server') || '';
+    case 'my_id':
+      // A controller-only web client has no ID of its own.
+      return '';
+    case 'my_name':
+      return localStorage.getItem('my_name') || '';
+    case 'uuid': {
+      let u = localStorage.getItem('uuid');
+      if (!u) {
+        u = 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+          const r = Math.random() * 16 | 0;
+          return (c == 'x' ? r : (r & 0x3 | 0x8)).toString(16);
+        });
+        localStorage.setItem('uuid', u);
+      }
+      return u;
+    }
+    case 'peer_has_password': {
+      const pp = getPeers()[arg];
+      return pp && pp['password'] ? 'true' : 'false';
+    }
+    case 'peer_exists':
+      return getPeers()[arg] ? 'true' : 'false';
+    case 'load_recent_peers':
+      return '';
+    case 'load_recent_peers_sync':
+      return JSON.stringify(getPeers());
+    case 'load_fav_peers':
+      return '';
+    case 'main_display':
+      return JSON.stringify({ w: window.screen.width, h: window.screen.height, scaleFactor: window.devicePixelRatio || 1 });
+    case 'get_conn_status':
+      // Dart jsonDecodes this unguarded and requires an int status_num.
+      return '{"status_num":1}';
+    case 'is_using_public_server': {
+      const hh = localStorage.getItem('custom-rendezvous-server') || localStorage.getItem('rendezvous-server') || '';
+      return /(^|\\.)rustdesk\\.com$/.test(hh) ? 'true' : 'false';
+    }
+    case 'audit_server':
+      // '' is the truth: there is no audit server; the caller only
+      // checks isNotEmpty to decide whether to show the Note menu.
+      return '';
+    case 'alternative_codecs':
+      // Engine truth: this client decodes VP9 only (connection.ts
+      // loadVideoDecoder / handleVideoFrame). Keys are the lowercase
+      // ones the Dart codec menu reads.
+      return '{"vp8":false,"vp9":true,"av1":false,"h264":false,"h265":false}';
+    case 'build_date':
+      return '';
+    case 'get_version_number': {
+      const vp = String(arg).split('-')[0].split('.').map(x => parseInt(x) || 0);
+      return String((vp[0] || 0) * 1000000 + (vp[1] || 0) * 1000 + (vp[2] || 0));
+    }
+    case 'screen_info':
+      return '';
+    case 'local_os': {
+      const ua = navigator.userAgent;
+      if (/Windows/i.test(ua)) return 'Windows';
+      if (/Macintosh|Mac OS/i.test(ua)) return 'Mac OS';
+      return 'Linux';
+    }
+""" + anchor_get4
+if src.count(anchor_get4) != 1:
+    sys.exit("ERROR: _getByName 'image_quality' anchor found %d times (expected 1). Aborting." % src.count(anchor_get4))
+src = src.replace(anchor_get4, insert_get4)
+
+# --- v4 section 2: setByName -- the missing write vocabulary, inserted
+# after the 'input_os_password' case.
+anchor_set4 = """    case 'input_os_password':
+      curConn.inputOsPassword(value);
+      break;
+"""
+insert_set4 = anchor_set4 + """    case 'option:toggle':
+      if (curConn) curConn.toggleOption(String(value).replace(/_/g, '-'));
+      break;
+    case 'option:session': {
+      // Store every session option for Dart readback; forward the ones
+      // the engine consumes to the connection (os-username / os-password
+      // / auto-login are read at login; bool options feed the login
+      // OptionMessage and persist via the peers store).
+      value = JSON.parse(value);
+      localStorage.setItem('session:' + value.name, value.value === undefined || value.value === null ? '' : String(value.value));
+      if (curConn) {
+        if (value.name == 'image_quality') curConn.setImageQuality(value.value);
+        else curConn.setOption(String(value.name).replace(/_/g, '-'), value.value);
+      }
+      break;
+    }
+    case 'option:user:default':
+      value = JSON.parse(value);
+      localStorage.setItem('userdefault:' + value.name, value.value === undefined || value.value === null ? '' : String(value.value));
+      break;
+    case 'option:local':
+      value = JSON.parse(value);
+      localStorage.setItem(value.name, value.value);
+      break;
+    case 'option:flutter:peer':
+      value = JSON.parse(value);
+      localStorage.setItem('flutter:peer:' + value.name, value.value);
+      break;
+    case 'option:flutter:local':
+      value = JSON.parse(value);
+      localStorage.setItem('flutter:local:' + value.name, value.value);
+      break;
+    case 'option:peer': {
+      value = JSON.parse(value);
+      const pall = getPeers();
+      if (!pall[value.id]) pall[value.id] = {};
+      if (value.value === '' || value.value === undefined) delete pall[value.id][value.name];
+      else pall[value.id][value.name] = value.value;
+      localStorage.setItem('peers', JSON.stringify(pall));
+      break;
+    }
+    case 'fav':
+      localStorage.setItem('fav', value);
+      break;
+    case 'cursor':
+      // Dart's CursorManager pushes the peer cursor here (custom_cursor
+      // .dart); the DOM cursor over the session is ours to set.
+      if (value == 'auto') document.body.style.cursor = 'auto';
+      else { try { const cc = JSON.parse(value); document.body.style.cursor = 'url(' + cc.url + ') ' + (cc.hotx || 0) + ' ' + (cc.hoty || 0) + ', auto'; } catch (e) {} }
+      break;
+    case 'flutter_key_event':
+      // Map/translate keyboard modes only (legacy mode, the default,
+      // uses 'input_key'). Best-effort onto the legacy key path.
+      try { const fk = JSON.parse(value); if (curConn && fk.name) curConn.inputKey(fk.name, fk.down == 'true', false, false, false, false, false); } catch (e) {}
+      break;
+    case 'send_2fa':
+    case 'toggle_privacy_mode':
+    case 'toggle_virtual_display':
+    case 'elevate_direct':
+    case 'elevate_with_logon':
+    case 'restart':
+    case 'change_prefer_codec':
+    case 'query_onlines':
+    case 'enter_or_leave':
+      // Deliberate no-ops: the v1 engine has no channel for these
+      // (no 2FA, privacy-mode rendering, virtual displays, elevation,
+      // remote restart, codec renegotiation, presence, enter/leave).
+      // Named here so the drop is a decision, not an accident.
+      break;
+"""
+if src.count(anchor_set4) != 1:
+    sys.exit("ERROR: setByName 'input_os_password' anchor found %d times (expected 1). Aborting." % src.count(anchor_set4))
+src = src.replace(anchor_set4, insert_set4)
+
+for needle in ("case 'options':", "session_add_sync", "session_start", "session_close", "window.onRgba(0,", "if (false) { // GL readback", "option:user:default", "option:session", "case 'langs'", "alternative_codecs", "case 'cursor'", "flutter_key_event", "userdefault:", "LANGS } from"):
     if needle not in src:
         sys.exit("ERROR: post-patch check failed, missing: %s" % needle)
 
