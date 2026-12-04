@@ -71,6 +71,20 @@
 # Also verified in passing: v5's websock next() timeout edit is
 # genuinely in the patched source; the one 'Timeout' rejection still
 # seen comes from websock's connect() promise, a different site.
+# v9 -- Dec 4 afternoon: the phone session WORKS end to end (picture,
+# control, audio; decoder reports printing). Desktop Chrome on Sam's
+# work network still dies in connect setup: that proxy passes 443 but
+# strangles WebSockets on 21118/21119 (the hosted client, riding 443
+# paths, connected from the same chair). So route the page's legs over
+# 443: getrUriFromRs now returns wss://<host>/ws/id and /ws/relay --
+# the tower nginx 443 locations from Stage 1, which proxy to
+# 21118/21119 and gate nothing by origin. Both legs (rendezvous and
+# relay) derive from this one function, and web sessions are always
+# relayed (connection_ready direct:false), so this covers the whole
+# path. Also empties testDelay's body: Sam scrapped the public-server
+# probes on Dec 2, and their timeouts were the stray 'Timeout'
+# unhandled rejections polluting the tap log (page-load +7s, twice
+# confirmed). PORT is void-read to satisfy noUnusedLocals.
 # The engine's event channel (connection_ready, peer_info, onRgba) already
 # matches the Dart side, so these five cases should complete the circuit.
 import sys
@@ -538,7 +552,74 @@ conn = conn.replace(anchor_ff, """    if (!this._firstFrame) {
     }
 """)
 
-for needle in ("msgLoop dispatch error", "Decoder still loading", "videoframe-first"):
+# (f) v9: route both WebSocket legs over the 443 path doors. Every
+# session URI (rendezvous via getDefaultUri, relay via connectRelay)
+# is built by getrUriFromRs; make it return the nginx /ws paths
+# instead of the numbered ports, which corporate proxies strangle.
+anchor_uri = """function getrUriFromRs(
+  uri: string,
+  isRelay: Boolean = false,
+  roffset: number = 0
+): string {
+  if (uri.indexOf(":") > 0) {
+    const tmp = uri.split(":");
+    const port = parseInt(tmp[1]);
+    uri = tmp[0] + ":" + (port + (isRelay ? roffset || 3 : 2));
+  } else {
+    uri += ":" + (PORT + (isRelay ? 3 : 2));
+  }
+  return SCHEMA + uri;
+}
+"""
+if "/ws/relay" in conn:
+    sys.exit("ERROR: v9 443-routing already applied. Aborting.")
+if conn.count(anchor_uri) != 1:
+    sys.exit("ERROR: getrUriFromRs anchor found %d times (expected 1). Aborting." % conn.count(anchor_uri))
+conn = conn.replace(anchor_uri, """function getrUriFromRs(
+  uri: string,
+  isRelay: Boolean = false,
+  roffset: number = 0
+): string {
+  // Route both legs over the 443 path doors (tower nginx /ws/id and
+  // /ws/relay, proxied to hbbs/hbbr) instead of the numbered ports:
+  // proxies that strangle WebSockets on 21118/21119 pass 443.
+  void PORT;
+  void roffset;
+  const host = uri.split(":")[0];
+  return SCHEMA + host + (isRelay ? "/ws/relay" : "/ws/id");
+}
+""")
+
+# (g) v9: empty testDelay's body (Sam scrapped the public-server
+# probes Dec 2; their timeouts were the stray 'Timeout' unhandled
+# rejections in the tap log). Declaration and call site stay, so no
+# unused-symbol error.
+anchor_td = """function testDelay() {
+  var nearest = "";
+  HOSTS.forEach((host) => {
+    const now = new Date().getTime();
+    new Websock(getrUriFromRs(host), true).open().then(() => {
+      console.log("latency of " + host + ": " + (new Date().getTime() - now));
+      if (!nearest) {
+        HOST = host;
+        localStorage.setItem("rendezvous-server", host);
+      }
+    });
+  });
+}
+"""
+if "probes neutralized" in conn:
+    sys.exit("ERROR: v9 testDelay edit already applied. Aborting.")
+if conn.count(anchor_td) != 1:
+    sys.exit("ERROR: testDelay anchor found %d times (expected 1). Aborting." % conn.count(anchor_td))
+conn = conn.replace(anchor_td, """function testDelay() {
+  // Public-server latency probes neutralized (Sam's call, Dec 2):
+  // no value on a page with a baked-in server, and their timeouts
+  // surfaced as unhandled rejections in the session log.
+}
+""")
+
+for needle in ("msgLoop dispatch error", "Decoder still loading", "videoframe-first", "/ws/relay", "probes neutralized"):
     if needle not in conn:
         sys.exit("ERROR: post-patch check failed on connection.ts, missing: %s" % needle)
 open(CONN_PATH, "w").write(conn)
