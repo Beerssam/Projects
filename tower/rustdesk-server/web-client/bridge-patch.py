@@ -15,6 +15,12 @@
 # frame landed in the 'display' slot, 'rgba' arrived null, and Dart
 # discarded every decoded frame (session connected, white screen).
 # Both engine call sites now pass display 0 explicitly.
+# v3 -- the picture still arrived black: every other link in the pixel
+# chain checks out except the WebGL readback in globals.draw() (detached
+# canvas, readPixels returns an all-zero buffer on Sam's browsers, Dart
+# faithfully paints transparent black). Force the WASM worker conversion
+# path instead, and fix that path's byte order: yuv420_rgb24_std writes
+# B,G,R while Dart expects R,G,B (proven by executing the real yuv.wasm).
 # The engine's event channel (connection_ready, peer_info, onRgba) already
 # matches the Dart side, so these five cases should complete the circuit.
 import sys
@@ -82,9 +88,34 @@ for old, new in (
                  % (old, src.count(old)))
     src = src.replace(old, new)
 
-for needle in ("case 'options':", "session_add_sync", "session_start", "session_close", "window.onRgba(0,"):
+# --- WebGL sink: never select it. Its readback of a detached canvas
+# returns an all-zero buffer on the target browsers (uniformly black
+# frames in a fully live session). The else branch creates the yuv.js
+# WASM worker; window.init already wires its replies to onRgba.
+anchor_gl = "if (YUVCanvas.WebGLFrameSink.isAvailable()) {"
+if src.count(anchor_gl) != 1:
+    sys.exit("ERROR: WebGL sink anchor found %d times (expected 1). Aborting." % src.count(anchor_gl))
+src = src.replace(anchor_gl, "if (false) { // GL readback on a detached canvas returns zeros on target browsers; use the WASM worker path")
+
+for needle in ("case 'options':", "session_add_sync", "session_start", "session_close", "window.onRgba(0,", "if (false) { // GL readback"):
     if needle not in src:
         sys.exit("ERROR: post-patch check failed, missing: %s" % needle)
 
 open(PATH, "w").write(src)
 print("bridge patch applied to globals.js: getByName/setByName now speak options/session_*")
+
+# --- yuv.js (the WASM worker the forced path uses): its converter writes
+# B,G,R order; Dart expects R,G,B. Swap the outer bytes of each pixel in
+# the output buffer before it is returned to globals.js.
+YUV_PATH = sys.argv[2] if len(sys.argv) > 2 else "/src/rustdesk/flutter/web/yuv.js"
+yuv = open(YUV_PATH).read()
+if "writes B,G,R order" in yuv:
+    sys.exit("ERROR: yuv.js already contains the BGR fix -- already patched. Aborting.")
+anchor_yuv = "  var out = HEAPU8.slice(outPtr, outPtr + n);"
+if yuv.count(anchor_yuv) != 1:
+    sys.exit("ERROR: yuv.js anchor found %d times (expected 1). Aborting." % yuv.count(anchor_yuv))
+yuv = yuv.replace(anchor_yuv, anchor_yuv + """
+  // yuv420_rgb24_std writes B,G,R order; the Dart side expects R,G,B.
+  for (let i = 0; i < out.length; i += 4) { var tb = out[i]; out[i] = out[i + 2]; out[i + 2] = tb; }""")
+open(YUV_PATH, "w").write(yuv)
+print("bridge patch applied to yuv.js: BGR output swapped to RGB")
