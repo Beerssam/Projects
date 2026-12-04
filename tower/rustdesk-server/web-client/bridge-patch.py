@@ -51,6 +51,18 @@
 # first received video batch in connection.ts, so one test session
 # shows, in order: decoder loaded? frames dispatched? decode timings?
 # dispatch errors? -- from the browser's own mouth.
+# v7 -- the tap's first catch, proven frame-for-frame against the live
+# main.dart.js stack: jsonfyForDart JSON-stringifies EVERY peer_info
+# field, but platform_additions is ALREADY JSON text, so it arrives
+# double-encoded; Dart decodes once and stores a String in the
+# Map-typed platformAdditions field (the compiled store does no cast),
+# and every platform getter (isHeadless first) then throws
+# ArgumentError 'Invalid argument (index): "headless"', aborting the
+# RemoteToolbar build on every rebuild. Fix: pass string fields
+# through untouched -- they are already in wire form, exactly as the
+# Rust FFI delivers them. (The frame path reads no platform getter,
+# so this is proven for the toolbar/exception; the picture verdict
+# still comes from the test, with the tap watching.)
 # The engine's event channel (connection_ready, peer_info, onRgba) already
 # matches the Dart side, so these five cases should complete the circuit.
 import sys
@@ -191,6 +203,17 @@ insert_tap = anchor_tap + """
 if src.count(anchor_tap) != 1:
     sys.exit("ERROR: log tap anchor found %d times (expected 1). Aborting." % src.count(anchor_tap))
 src = src.replace(anchor_tap, insert_tap)
+
+# --- v7: jsonfyForDart must not double-encode string fields.
+# platform_additions is already JSON text on the wire; stringifying it
+# again makes Dart store a String where a Map belongs, and every
+# platform-additions getter throws. Strings pass through as-is.
+anchor_jsonfy = "    tmp[key] = value instanceof Uint8Array ? '[' + value.toString() + ']' : JSON.stringify(value);"
+if "typeof value === 'string' ? value" in src:
+    sys.exit("ERROR: v7 jsonfy fix already applied. Aborting.")
+if src.count(anchor_jsonfy) != 1:
+    sys.exit("ERROR: jsonfy anchor found %d times (expected 1). Aborting." % src.count(anchor_jsonfy))
+src = src.replace(anchor_jsonfy, "    tmp[key] = value instanceof Uint8Array ? '[' + value.toString() + ']' : (typeof value === 'string' ? value : JSON.stringify(value));")
 
 # --- v4 section 1: _getByName -- the missing read vocabulary, inserted
 # before the 'image_quality' case.
@@ -394,7 +417,7 @@ if src.count(anchor_set4) != 1:
     sys.exit("ERROR: setByName 'input_os_password' anchor found %d times (expected 1). Aborting." % src.count(anchor_set4))
 src = src.replace(anchor_set4, insert_set4)
 
-for needle in ("case 'options':", "session_add_sync", "session_start", "session_close", "window.onRgba(0,", "if (false) { // GL readback", "option:user:default", "option:session", "case 'langs'", "alternative_codecs", "case 'cursor'", "flutter_key_event", "userdefault:", "LANGS } from", "logtap: installed"):
+for needle in ("case 'options':", "session_add_sync", "session_start", "session_close", "window.onRgba(0,", "if (false) { // GL readback", "option:user:default", "option:session", "case 'langs'", "alternative_codecs", "case 'cursor'", "flutter_key_event", "userdefault:", "LANGS } from", "logtap: installed", "typeof value === 'string' ? value"):
     if needle not in src:
         sys.exit("ERROR: post-patch check failed, missing: %s" % needle)
 
