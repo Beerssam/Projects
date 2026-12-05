@@ -126,6 +126,14 @@
 # + one look at the tower log then shows exactly which storage
 # compartment each page sees. Diagnostic only; remove once the
 # favorites/recents question is settled.
+# v13 -- Dec 5 morning: the v12 log settled the store question --
+# the session's store-write lands in the SAME page's store (one page
+# load, write at connect, peers=[182010285]). So the break is at or
+# after the tab click. v13 adds one beacon line inside each v11 load
+# case ('load-call <event>: pushing N peers', via the tap's console
+# mirror): if the line appears when Sam clicks the tab, the call and
+# the emission both happened and the loss is on the Dart side; if it
+# never appears, the click never reaches the engine case.
 import sys
 
 PATH = sys.argv[1] if len(sys.argv) > 1 else "/src/rustdesk/flutter/web/js/src/globals.js"
@@ -504,6 +512,7 @@ if src.count(anchor_recents) != 1:
     sys.exit("ERROR: 'load_recent_peers' stub found %d times (expected 1). Aborting." % src.count(anchor_recents))
 src = src.replace(anchor_recents, """    case 'load_recent_peers': {
       const recents = getPeersForDart().map(([pid, pinfo]) => ({ ...(pinfo || {}), id: pid }));
+      console.log('load-call load_recent_peers: pushing ' + recents.length + ' peers');
       pushEvent('load_recent_peers', { peers: JSON.stringify(recents) });
       return '';
     }
@@ -522,6 +531,7 @@ src = src.replace(anchor_favs, """    case 'load_fav_peers': {
       for (const fid of favIds) {
         if (!favPeers.some(p => p.id === fid)) favPeers.push({ id: fid });
       }
+      console.log('load-call load_fav_peers: pushing ' + favPeers.length + ' peers');
       pushEvent('load_fav_peers', { peers: JSON.stringify(favPeers) });
       return '';
     }
