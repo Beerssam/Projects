@@ -134,6 +134,18 @@
 # mirror): if the line appears when Sam clicks the tab, the call and
 # the emission both happened and the loss is on the Dart side; if it
 # never appears, the click never reaches the engine case.
+# v14 -- Dec 5 afternoon: the v13 test (run by Muse's own browser
+# through Guacamole + the tower log) PROVED the click path: tab
+# clicks fire 'load-call ... pushing 0 peers' in a fresh browser.
+# So the call and the emission both work. Combined with v12's proof
+# that the store key lands at connect, the remaining suspect is the
+# store ENTRY's shape at click time: getPeersForDart skips entries
+# lacking tm or info, and the v12 log only ever printed keys. A
+# later write under the same id with a fresh options object (no
+# info) would leave the key in place while emptying the list. v14
+# extends the recents load-call line with the raw store JSON (first
+# 200 chars) so one click after a real session shows the entry's
+# actual contents.
 import sys
 
 PATH = sys.argv[1] if len(sys.argv) > 1 else "/src/rustdesk/flutter/web/js/src/globals.js"
@@ -512,7 +524,7 @@ if src.count(anchor_recents) != 1:
     sys.exit("ERROR: 'load_recent_peers' stub found %d times (expected 1). Aborting." % src.count(anchor_recents))
 src = src.replace(anchor_recents, """    case 'load_recent_peers': {
       const recents = getPeersForDart().map(([pid, pinfo]) => ({ ...(pinfo || {}), id: pid }));
-      console.log('load-call load_recent_peers: pushing ' + recents.length + ' peers');
+      console.log('load-call load_recent_peers: pushing ' + recents.length + ' peers; raw=' + (localStorage.getItem('peers') || '').slice(0, 200));
       pushEvent('load_recent_peers', { peers: JSON.stringify(recents) });
       return '';
     }
