@@ -85,6 +85,19 @@
 # probes on Dec 2, and their timeouts were the stray 'Timeout'
 # unhandled rejections polluting the tap log (page-load +7s, twice
 # confirmed). PORT is void-read to satisfy noUnusedLocals.
+# v10 -- Dec 4 evening: the account-server build. The v4 census already
+# planted the 'api_server' read (returns localStorage 'api-server',
+# which the new seed patch plants as https://beershome.ddns.net), so
+# the login tab finally has a backend (lejianwen/rustdesk-api on the
+# tower). One Dart-side fix rides along, at Sam's request: upstream's
+# web bridge stub mainClearAb() throws UnimplementedError, and
+# ab_model.reset() awaits it UNGUARDED during logout (every other AB
+# stub's call sites are try/caught) -- the throw wedges logout on the
+# "Waiting" spinner. The token is wiped before reset() runs, and the
+# web client re-pulls the address book on every load anyway, so the
+# patch makes mainClearAb a no-op in flutter/lib/web/bridge.dart
+# (fifth file target; the flutter stage compiles the js-build tree,
+# so a Dart edit here is live in the build).
 # The engine's event channel (connection_ready, peer_info, onRgba) already
 # matches the Dart side, so these five cases should complete the circuit.
 import sys
@@ -649,3 +662,33 @@ ws = ws.replace(anchor_ws, """        if (new Date().getTime() > tm0 + timeout) 
 """)
 open(WS_PATH, "w").write(ws)
 print("bridge patch applied to websock.ts: receive timeout no longer fatal")
+
+# --- v10: flutter/lib/web/bridge.dart -- mainClearAb must not throw.
+# Upstream's web stub throws UnimplementedError; ab_model.reset()
+# awaits it unguarded during logout, wedging the "Waiting" spinner.
+# The login token is wiped before reset() runs and the web client
+# re-pulls the address book from the account server on every load,
+# so clearing the (unimplemented) local cache is correctly a no-op.
+DART_PATH = sys.argv[5] if len(sys.argv) > 5 else "/src/rustdesk/flutter/lib/web/bridge.dart"
+dart = open(DART_PATH).read()
+if "logout wedges" in dart:
+    sys.exit("ERROR: bridge.dart already contains the v10 mainClearAb fix -- already patched. Aborting.")
+anchor_dart = """  Future<void> mainClearAb({dynamic hint}) {
+    throw UnimplementedError();
+  }
+"""
+if dart.count(anchor_dart) != 1:
+    sys.exit("ERROR: bridge.dart mainClearAb anchor found %d times (expected 1). Aborting." % dart.count(anchor_dart))
+replacement_dart = """  Future<void> mainClearAb({dynamic hint}) async {
+    // Web bridge patch (bridge-patch v10): no local address-book
+    // cache exists on web -- the book is re-pulled from the account
+    // server on every load -- so clearing it is a no-op. Upstream
+    // throws UnimplementedError here and ab_model.reset() awaits the
+    // call unguarded, so logout wedges on the "Waiting" spinner.
+  }
+"""
+dart = dart.replace(anchor_dart, replacement_dart)
+if replacement_dart not in dart:
+    sys.exit("ERROR: bridge.dart mainClearAb replacement missing after patch. Aborting.")
+open(DART_PATH, "w").write(dart)
+print("bridge patch applied to bridge.dart: mainClearAb is a no-op (logout fix)")
