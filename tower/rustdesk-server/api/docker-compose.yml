@@ -1,10 +1,12 @@
 # RustDesk account/API server (lejianwen/rustdesk-api v2.7) -- companion
 # to the free hbbs/hbbr in ../docker-compose.yml. Handles account login
 # and address books only; rendezvous/relay stay with hbbs/hbbr.
-# Bound to localhost: the only public door is the /api/ proxy on the
-# tower nginx 443 vhost (see rustdesk-api.conf). The admin UI
-# (/_admin/) is NOT proxied -- use it from the tower itself at
-# http://127.0.0.1:21114/_admin/.
+# Bound to localhost + the tower's ZeroTier address (Dec 5, 2026,
+# Sam's call): the only public door is the /api/ proxy on the tower
+# nginx 443 vhost (see rustdesk-api.conf). The admin UI (/_admin/)
+# is NOT proxied -- use it from the tower itself at
+# http://127.0.0.1:21114/_admin/ or from any ZeroTier device at
+# http://10.167.65.66:21114/_admin/ (admin password is the gate).
 # JWT_KEY comes from ./.env, generated on the tower, never committed:
 # the default (empty) key makes login tokens predictable (upstream
 # issue #558). GIN_TRUST_PROXY is pinned to localhost so the login
@@ -17,6 +19,7 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:21114:21114"
+      - "10.167.65.66:21114:21114"
     volumes:
       - ./data:/app/data
     environment:
