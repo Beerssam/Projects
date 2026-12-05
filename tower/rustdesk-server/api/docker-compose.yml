@@ -1,0 +1,31 @@
+# RustDesk account/API server (lejianwen/rustdesk-api v2.7) -- companion
+# to the free hbbs/hbbr in ../docker-compose.yml. Handles account login
+# and address books only; rendezvous/relay stay with hbbs/hbbr.
+# Bound to localhost: the only public door is the /api/ proxy on the
+# tower nginx 443 vhost (see rustdesk-api.conf). The admin UI
+# (/_admin/) is NOT proxied -- use it from the tower itself at
+# http://127.0.0.1:21114/_admin/.
+# JWT_KEY comes from ./.env, generated on the tower, never committed:
+# the default (empty) key makes login tokens predictable (upstream
+# issue #558). GIN_TRUST_PROXY is pinned to localhost so the login
+# rate limiter keys off the real client IP that nginx passes in
+# X-Forwarded-For, not a spoofable header chain (issue #547).
+services:
+  rustdesk-api:
+    image: lejianwen/rustdesk-api:v2.7
+    container_name: rustdesk-api
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:21114:21114"
+    volumes:
+      - ./data:/app/data
+    environment:
+      - RUSTDESK_API_RUSTDESK_ID_SERVER=beershome.ddns.net:21116
+      - RUSTDESK_API_RUSTDESK_RELAY_SERVER=beershome.ddns.net:21117
+      - RUSTDESK_API_RUSTDESK_KEY=QD1bQSvdwz4NBv56Mg1UDfJef226mqcrkaB5UABD4bQ=
+      - RUSTDESK_API_RUSTDESK_API_SERVER=https://beershome.ddns.net
+      - RUSTDESK_API_JWT_KEY=${JWT_KEY}
+      - RUSTDESK_API_GIN_TRUST_PROXY=127.0.0.1
+      - RUSTDESK_API_APP_REGISTER=false
+      - RUSTDESK_API_LANG=en
+      - TZ=America/Chicago
