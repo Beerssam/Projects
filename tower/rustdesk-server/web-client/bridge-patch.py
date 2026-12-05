@@ -146,6 +146,28 @@
 # extends the recents load-call line with the raw store JSON (first
 # 200 chars) so one click after a real session shows the entry's
 # actual contents.
+# v15 -- Dec 5, THE ROOT CAUSE, read from the Dart source: the v14
+# test proved the whole engine side (store entry complete, click
+# fires the case, pushEvent emits a valid event, three times). The
+# event still never reaches the Peers model, because of where Dart
+# listens. The peer-list handlers live in PlatformFFI._eventHandlers
+# and are dispatched ONLY by PlatformFFI.tryHandle -- which the web
+# PlatformFFI calls ONLY from its window.onRegisteredEvent callback
+# (web_model.dart init). NO JavaScript in this engine ever calls
+# onRegisteredEvent: the engine pushes everything through
+# window.onGlobalEvent, which Dart binds only to per-session
+# listeners (setEventCallback in updateEventListener) whose else
+# branch drops unknown names -- and before the first session it is
+# not bound at all, so the bare call in pushEvent throws and takes
+# the event with it (the empty 'Uncaught' beacons at click+0s in
+# the v14 log). In the native client the Rust core feeds tryHandle
+# directly; the web port's wiring is simply broken upstream -- the
+# same family of v1 drift as the bridge vocabulary. v15 makes
+# pushEvent (and the msgbox helper, same bare call) deliver to BOTH
+# callbacks, each guarded: session events keep their road, and
+# tryHandle no-ops any name with no registered handler, so dual
+# delivery is safe. This also finally routes callback_query_onlines
+# to the Peers models (online dots).
 import sys
 
 PATH = sys.argv[1] if len(sys.argv) > 1 else "/src/rustdesk/flutter/web/js/src/globals.js"
@@ -552,7 +574,38 @@ for needle11 in ("pushEvent('load_recent_peers'", "pushEvent('load_fav_peers'"):
     if needle11 not in src:
         sys.exit("ERROR: v11 post-patch check failed, missing: %s" % needle11)
 
-for needle in ("case 'options':", "session_add_sync", "session_start", "session_close", "window.onRgba(0,", "if (false) { // GL readback", "option:user:default", "option:session", "case 'langs'", "alternative_codecs", "case 'cursor'", "flutter_key_event", "userdefault:", "LANGS } from", "logtap: installed", "typeof value === 'string' ? value"):
+# --- v15: dual-deliver pushEvent + msgbox to onRegisteredEvent too
+# (see header). Anchors are the pristine upstream function bodies.
+if "onRegisteredEvent" in src:
+    sys.exit("ERROR: globals.js already contains the v15 dual delivery -- already patched. Aborting.")
+anchor_push = """export function pushEvent(name, payload) {
+  payload = jsonfyForDart(payload);
+  payload.name = name;
+  onGlobalEvent(JSON.stringify(payload));
+}"""
+if src.count(anchor_push) != 1:
+    sys.exit("ERROR: pushEvent anchor found %d times (expected 1). Aborting." % src.count(anchor_push))
+src = src.replace(anchor_push, """export function pushEvent(name, payload) {
+  payload = jsonfyForDart(payload);
+  payload.name = name;
+  const s = JSON.stringify(payload);
+  // [bridge-patch v15] dual delivery: the peer-list handlers sit
+  // behind Dart's tryHandle, bound to onRegisteredEvent, which this
+  // engine never called; onGlobalEvent alone reaches only session
+  // listeners (and does not exist before the first session, where
+  // the bare call threw and killed the event). Guarded both ways;
+  // tryHandle no-ops unregistered names, so this is safe.
+  if (window.onGlobalEvent) window.onGlobalEvent(s);
+  if (window.onRegisteredEvent) window.onRegisteredEvent(s);
+}""")
+anchor_msg = "  onGlobalEvent(JSON.stringify({ name: 'msgbox', type, title, text, hasRetry }));"
+if src.count(anchor_msg) != 1:
+    sys.exit("ERROR: msgbox anchor found %d times (expected 1). Aborting." % src.count(anchor_msg))
+src = src.replace(anchor_msg, """  const s = JSON.stringify({ name: 'msgbox', type, title, text, hasRetry });
+  if (window.onGlobalEvent) window.onGlobalEvent(s);
+  if (window.onRegisteredEvent) window.onRegisteredEvent(s);""")
+
+for needle in ("case 'options':", "session_add_sync", "session_start", "session_close", "window.onRgba(0,", "if (false) { // GL readback", "option:user:default", "option:session", "case 'langs'", "alternative_codecs", "case 'cursor'", "flutter_key_event", "userdefault:", "LANGS } from", "logtap: installed", "typeof value === 'string' ? value", "onRegisteredEvent"):
     if needle not in src:
         sys.exit("ERROR: post-patch check failed, missing: %s" % needle)
 
