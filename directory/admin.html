@@ -31,6 +31,10 @@
            margin-top: 6px; letter-spacing: 1px; user-select: all; }
   .tag { display:inline-block; font-size: 11px; font-weight:700; letter-spacing:.4px; text-transform: uppercase;
          background:#e3ecf5; color: var(--blue); border-radius: 20px; padding: 2px 8px; margin-top: 8px; }
+  .kv { font-size: 13.5px; margin-top: 7px; line-height: 1.4; }
+  .kv b { color: var(--blue-dark); }
+  .kv .val { font-family: ui-monospace, "SF Mono", Consolas, monospace; font-size: 12.5px; color: var(--blue);
+             user-select: all; word-break: break-all; }
   footer { text-align:center; color: var(--muted); font-size: 13px; padding: 8px 20px 34px; }
 </style>
 </head>
@@ -96,6 +100,18 @@
       <div class="desc">My own RustDesk page, served from the tower — server and key baked in, account login for the address book. No install; picture, control, and audio in the browser.</div>
       <div class="url">beershome.ddns.net/rustdesk</div>
     </a>
+    <div class="card" style="grid-column: 1 / -1;">
+      <div class="name">Connection Values</div>
+      <div class="desc">For RustDesk's own web client or a fresh app install — tap a value to select it, then copy. My own page (above) already has all of this baked in.</div>
+      <div class="kv"><b>My web page:</b> <span class="val">https://beershome.ddns.net/rustdesk/</span></div>
+      <div class="kv"><b>RustDesk's web client:</b> <span class="val">https://rustdesk.com/web/</span></div>
+      <div class="kv"><b>ID server:</b> <span class="val">beershome.ddns.net</span></div>
+      <div class="kv"><b>Relay server:</b> <span class="val">beershome.ddns.net</span></div>
+      <div class="kv"><b>Key:</b> <span class="val">QD1bQSvdwz4NBv56Mg1UDfJef226mqcrkaB5UABD4bQ=</span></div>
+      <div class="kv"><b>API server:</b> <span class="val">https://beershome.ddns.net</span></div>
+      <div class="kv"><b>Account username:</b> <span class="val">sbeers</span></div>
+      <div class="kv"><b>Account admin page:</b> <span class="val">http://10.167.65.66:21114/_admin/</span> (ZeroTier only)</div>
+    </div>
   </div>
 
 </main>
