@@ -98,6 +98,19 @@
 # patch makes mainClearAb a no-op in flutter/lib/web/bridge.dart
 # (fifth file target; the flutter stage compiles the js-build tree,
 # so a Dart edit here is live in the build).
+# v11 -- Dec 4 night, at Sam's request: Favorites and Recent tabs.
+# Both lists are event-driven in Dart (Peers._updatePeers): the model
+# updates ONLY when the engine pushes {name:'load_recent_peers' /
+# 'load_fav_peers', peers:'<json array>'}. The v4 stubs returned ''
+# and pushed nothing, so both tabs stayed empty forever even though
+# the favorites store itself (getByName/setByName 'fav') worked. v11
+# makes both cases build the peer list from the engine's own store
+# (connection.ts writes {tm, info} on every connect; getPeersForDart
+# orders newest first) and push the event. Favorites join the stored
+# 'fav' ID list against the store, with a bare {id} entry for a
+# favorite this browser has never connected to. Both lists are
+# browser-local by design (they die with an Incognito window); the
+# account address book is the server-side list and is unaffected.
 # The engine's event channel (connection_ready, peer_info, onRgba) already
 # matches the Dart side, so these five cases should complete the circuit.
 import sys
@@ -451,6 +464,46 @@ insert_set4 = anchor_set4 + """    case 'option:toggle':
 if src.count(anchor_set4) != 1:
     sys.exit("ERROR: setByName 'input_os_password' anchor found %d times (expected 1). Aborting." % src.count(anchor_set4))
 src = src.replace(anchor_set4, insert_set4)
+
+# --- v11: recent + favorite peer lists. Dart's Peers model is
+# event-driven (_updatePeers): it updates only when the engine pushes
+# {name: <load event>, peers: '<json array string>'}. The v4 stubs
+# returned '' and pushed nothing, so both tabs stayed empty forever.
+# Build the lists from the engine's own peers store (connection.ts
+# writes {tm, info} on every connect) and push. Peer.fromJson defaults
+# every missing field, so {id + stored info} is a complete entry.
+anchor_recents = """    case 'load_recent_peers':
+      return '';
+"""
+if src.count(anchor_recents) != 1:
+    sys.exit("ERROR: 'load_recent_peers' stub found %d times (expected 1). Aborting." % src.count(anchor_recents))
+src = src.replace(anchor_recents, """    case 'load_recent_peers': {
+      const recents = getPeersForDart().map(([pid, pinfo]) => ({ ...(pinfo || {}), id: pid }));
+      pushEvent('load_recent_peers', { peers: JSON.stringify(recents) });
+      return '';
+    }
+""")
+anchor_favs = """    case 'load_fav_peers':
+      return '';
+"""
+if src.count(anchor_favs) != 1:
+    sys.exit("ERROR: 'load_fav_peers' stub found %d times (expected 1). Aborting." % src.count(anchor_favs))
+src = src.replace(anchor_favs, """    case 'load_fav_peers': {
+      let favIds = [];
+      try { favIds = JSON.parse(localStorage.getItem('fav') || '[]'); } catch (e) { }
+      const favPeers = getPeersForDart()
+        .filter(([pid]) => favIds.includes(pid))
+        .map(([pid, pinfo]) => ({ ...(pinfo || {}), id: pid }));
+      for (const fid of favIds) {
+        if (!favPeers.some(p => p.id === fid)) favPeers.push({ id: fid });
+      }
+      pushEvent('load_fav_peers', { peers: JSON.stringify(favPeers) });
+      return '';
+    }
+""")
+for needle11 in ("pushEvent('load_recent_peers'", "pushEvent('load_fav_peers'"):
+    if needle11 not in src:
+        sys.exit("ERROR: v11 post-patch check failed, missing: %s" % needle11)
 
 for needle in ("case 'options':", "session_add_sync", "session_start", "session_close", "window.onRgba(0,", "if (false) { // GL readback", "option:user:default", "option:session", "case 'langs'", "alternative_codecs", "case 'cursor'", "flutter_key_event", "userdefault:", "LANGS } from", "logtap: installed", "typeof value === 'string' ? value"):
     if needle not in src:
