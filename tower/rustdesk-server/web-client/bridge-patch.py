@@ -113,6 +113,19 @@
 # account address book is the server-side list and is unaffected.
 # The engine's event channel (connection_ready, peer_info, onRgba) already
 # matches the Dart side, so these five cases should complete the circuit.
+# v12 -- Dec 5, at Sam's request ("build the log"): store visibility.
+# v11 tested empty in Sam's browser even though every link in the
+# chain audits clean (tab switch calls the load; the v11 cases emit
+# the right event -- proven in a Node simulation with a realistic
+# store; Dart decodes whatever it is sent; connection.ts writes the
+# store on every connect). The one link never observed is the store
+# itself inside Sam's browser. v12 makes the page report it: the log
+# tap beacons 'store-report <load|t5|t20>: peers=[ids] fav=<json>'
+# from every page (home and session pages alike), and connection.ts
+# logs 'store-write: peers=[ids]' on every store write. One connect
+# + one look at the tower log then shows exactly which storage
+# compartment each page sees. Diagnostic only; remove once the
+# favorites/recents question is settled.
 import sys
 
 PATH = sys.argv[1] if len(sys.argv) > 1 else "/src/rustdesk/flutter/web/js/src/globals.js"
@@ -245,6 +258,18 @@ insert_tap = anchor_tap + """
     window.addEventListener('error', function (ev) { send('window.onerror: ' + (ev.message || ev.type)); });
     window.addEventListener('unhandledrejection', function (ev) { send('unhandledrejection: ' + (ev.reason && ev.reason.message ? ev.reason.message : String(ev.reason))); });
     send('logtap: installed');
+    var reportStore = function (tag) {
+      try {
+        var ids = [];
+        try { ids = Object.keys(JSON.parse(localStorage.getItem('peers') || '{}')); } catch (e) {}
+        var fav = 'unread';
+        try { fav = localStorage.getItem('fav') || 'null'; } catch (e) {}
+        send('store-report ' + tag + ': peers=[' + ids.join(',') + '] fav=' + fav);
+      } catch (e) {}
+    };
+    reportStore('load');
+    setTimeout(function () { reportStore('t5'); }, 5000);
+    setTimeout(function () { reportStore('t20'); }, 20000);
   } catch (e) {}
 })();
 """
@@ -685,7 +710,16 @@ conn = conn.replace(anchor_td, """function testDelay() {
 }
 """)
 
-for needle in ("msgLoop dispatch error", "Decoder still loading", "videoframe-first", "/ws/relay", "probes neutralized"):
+# --- v12: log every peers-store write, so the tower log shows the
+# write landing (and in which page) the moment a session connects.
+if "store-write: peers=[" in conn:
+    sys.exit("ERROR: connection.ts already contains the v12 store-write log -- already patched. Aborting.")
+anchor_sw = '    localStorage.setItem("peers", JSON.stringify(peers));'
+if conn.count(anchor_sw) != 1:
+    sys.exit("ERROR: store-write anchor found %d times (expected 1). Aborting." % conn.count(anchor_sw))
+conn = conn.replace(anchor_sw, anchor_sw + '\n    console.log("store-write: peers=[" + Object.keys(peers).join(",") + "]");')
+
+for needle in ("msgLoop dispatch error", "Decoder still loading", "videoframe-first", "/ws/relay", "probes neutralized", "store-write: peers=["):
     if needle not in conn:
         sys.exit("ERROR: post-patch check failed on connection.ts, missing: %s" % needle)
 open(CONN_PATH, "w").write(conn)
