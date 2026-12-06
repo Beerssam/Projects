@@ -605,7 +605,45 @@ src = src.replace(anchor_msg, """  const s = JSON.stringify({ name: 'msgbox', ty
   if (window.onGlobalEvent) window.onGlobalEvent(s);
   if (window.onRegisteredEvent) window.onRegisteredEvent(s);""")
 
-for needle in ("case 'options':", "session_add_sync", "session_start", "session_close", "window.onRgba(0,", "if (false) { // GL readback", "option:user:default", "option:session", "case 'langs'", "alternative_codecs", "case 'cursor'", "flutter_key_event", "userdefault:", "LANGS } from", "logtap: installed", "typeof value === 'string' ? value", "onRegisteredEvent"):
+# --- v16: full-fidelity error capture. On the phone's page, every
+# load_recent_peers push is followed by a window.onerror whose message
+# arrives in the log as just "Uncaught " -- the interesting half never
+# survives the plain-text beacon. Two reinforcements, no behavior change:
+# (a) the tap gains a base64 channel: window.__rdlog64(tag, text) sends
+#     the text base64-encoded (URL-safe alphabet, immune to whatever
+#     ate the plain message), in two chunks; the error and
+#     unhandledrejection listeners use it for message + stack.
+# (b) pushEvent wraps each delivery in try/catch and reports a
+#     synchronous throw through the base64 channel with the event name.
+if "errtap64" in src:
+    sys.exit("ERROR: globals.js already contains the v16 error tap -- already patched. Aborting.")
+anchor_errtap = "window.addEventListener('error', function (ev) { send('window.onerror: ' + (ev.message || ev.type)); });"
+if src.count(anchor_errtap) != 1:
+    sys.exit("ERROR: error-listener anchor found %d times (expected 1). Aborting." % src.count(anchor_errtap))
+src = src.replace(anchor_errtap, """window.__rdlog64 = function (tag, text) {
+      try {
+        var b = btoa(unescape(encodeURIComponent(String(text))));
+        send('err64a ' + tag + ': ' + b.slice(0, 260));
+        if (b.length > 260) send('err64b ' + tag + ': ' + b.slice(260, 520));
+      } catch (e) {}
+    };
+    window.addEventListener('error', function (ev) { send('window.onerror: ' + (ev.message || ev.type)); try { window.__rdlog64('onerror', (ev.message || '') + ' ||STACK|| ' + (ev.error && ev.error.stack ? ev.error.stack : '')); } catch (e) {} });
+    // errtap64""")
+anchor_rej = "window.addEventListener('unhandledrejection', function (ev) { send('unhandledrejection: ' + (ev.reason && ev.reason.message ? ev.reason.message : String(ev.reason))); });"
+if src.count(anchor_rej) != 1:
+    sys.exit("ERROR: rejection-listener anchor found %d times (expected 1). Aborting." % src.count(anchor_rej))
+src = src.replace(anchor_rej, anchor_rej + """
+    window.addEventListener('unhandledrejection', function (ev) { try { var r = ev.reason; window.__rdlog64('rejection', (r && r.message ? r.message : String(r)) + ' ||STACK|| ' + (r && r.stack ? r.stack : '')); } catch (e) {} });""")
+anchor_deliver = "  // tryHandle no-ops unregistered names, so this is safe.\n  if (window.onGlobalEvent) window.onGlobalEvent(s);\n  if (window.onRegisteredEvent) window.onRegisteredEvent(s);\n}"
+if src.count(anchor_deliver) != 1:
+    sys.exit("ERROR: v15 delivery anchor found %d times (expected 1). Aborting." % src.count(anchor_deliver))
+src = src.replace(anchor_deliver, """  // tryHandle no-ops unregistered names, so this is safe.
+  try { if (window.onGlobalEvent) window.onGlobalEvent(s); } catch (e) { try { window.__rdlog64 && window.__rdlog64('push-global ' + name, (e && e.message ? e.message : String(e)) + ' ||STACK|| ' + (e && e.stack ? e.stack : '')); } catch (e2) {} }
+  try { if (window.onRegisteredEvent) window.onRegisteredEvent(s); } catch (e) { try { window.__rdlog64 && window.__rdlog64('push-reg ' + name, (e && e.message ? e.message : String(e)) + ' ||STACK|| ' + (e && e.stack ? e.stack : '')); } catch (e2) {} }
+}
+""")
+
+for needle in ("case 'options':", "session_add_sync", "session_start", "session_close", "window.onRgba(0,", "if (false) { // GL readback", "option:user:default", "option:session", "case 'langs'", "alternative_codecs", "case 'cursor'", "flutter_key_event", "userdefault:", "LANGS } from", "logtap: installed", "typeof value === 'string' ? value", "onRegisteredEvent", "errtap64", "__rdlog64"):
     if needle not in src:
         sys.exit("ERROR: post-patch check failed, missing: %s" % needle)
 
