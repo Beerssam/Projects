@@ -111,3 +111,13 @@ broke three separate things in one day (below).
   (pages of fw3 warnings — normal).
 - Router nginx has `access_log off;` — only error.log exists, and
   the host gate's 403s don't appear in it.
+
+- **Dec 6, 2026: AdGuard Home was OOM-killed (~1.4 GB VM) and the
+  plugin deleted adg.conf on stop and failed to regenerate it, so
+  /adguardhome/ broke again (the dashboard link 404'd while filtering
+  kept working).** Fix: `apply-fixes.sh` section 5 rewrites adg.conf
+  (the stock template alone redirects /adguardhome/ to the router
+  root). Re-run section 5 after any AdGuard restart, OOM event, or
+  firmware update. If it recurs, consider trimming the AdGuard filter
+  lists — OISD Big + HaGeZi Multi PRO are the heavy ones (see
+  `patch_agh_lists.sh`).

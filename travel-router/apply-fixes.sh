@@ -80,7 +80,8 @@ fi
 # The Nov 27 firmware update rewrote /etc/nginx/conf.d/gl.conf and dropped
 # the include that loads /etc/nginx/gl-conf.d/ (adg.conf), so the GL panel's
 # "Settings Page" link to /adguardhome/ 404s even though AdGuard itself
-# keeps filtering. The proxy file survives on disk; only the include is lost.
+# keeps filtering. (The proxy file itself is rebuilt by section 5 -- the
+# AdGuard plugin deletes it on stop and may not regenerate it.)
 # NOTE: the `index gl_home.html;` line is OUTSIDE the server block, so the
 # include must go right after `server {`, not after `index` -- a location
 # directive at http level would fail nginx -t.
@@ -102,12 +103,49 @@ else
   fi
 fi
 
+# --- 5. AdGuard nginx proxy (adg.conf) --------------------------------------
+# The AdGuard plugin deletes adg.conf on stop and regenerates it from its
+# stock template on start — but only if it can find AdGuard's web listener
+# within 5 x 1s. After an OOM kill / restart the file is often never
+# regenerated, so /adguardhome/ falls through to the GL portal (404) even
+# though AdGuard itself keeps filtering. The stock template alone does NOT
+# serve the login page at /adguardhome/ (it redirects to the router root),
+# so write the working version. Re-run this section after any AdGuard
+# restart, OOM event, or firmware update.
+cat > /etc/nginx/gl-conf.d/adg.conf <<'EOF'
+# AdGuard Home proxy - restored 2026-12-07
+# Stock template redirects /adguardhome/ to the router root
+location = /adguardhome { return 302 /adguardhome/; }
+location ~ ^/adguardhome/ {
+    access_by_lua_file /usr/share/gl-ngx/oui-access.lua;
+    rewrite ^/adguardhome/$ /login.html break;
+    rewrite ^/adguardhome/(.*)$ /$1 break;
+    proxy_pass http://[::1]:3000;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+location /control/ {
+    proxy_pass http://[::1]:3000;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+EOF
+nginx -t && kill -HUP "$(cat /var/run/nginx.pid)"
+# verify: curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1/adguardhome/  # expect 200
+# and curl -s -I http://127.0.0.1:3000/ still answers (302). If AdGuard
+# was OOM-killed (logread shows "Out of memory: Killed process ... (AdGuardHome)"),
+# also check free RAM / filter lists before re-running this section.
+
 # --- verification ----------------------------------------------------------
 echo "--- verify ---"
 echo "allowed_host : $(uci get oui-httpd.main.allowed_host 2>/dev/null)"
 echo "adguardhome  : $(uci show adguardhome 2>/dev/null | grep -E 'enabled|override' | tr '\n' ' ')"
 echo "pi5 key      : $(grep -cF "$PI5_PUBKEY" "$AK") match(es) in $AK"
-echo "adguardhome/ : $(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1/adguardhome/) (want 302, not 404)"
+echo "adguardhome/ : $(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1/adguardhome/) (want 200, not 404)"
 if ps w | grep '[A]dGuardHome' >/dev/null; then
   echo "adguard proc : running"
 else
