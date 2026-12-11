@@ -65,10 +65,34 @@ most people land these.
    journalctl -u oracle-poller -n 20 --no-pager
    ```
 
+## Telegram ping (know the moment it lands)
+
+1. In Telegram, message **@BotFather** -> `/newbot` -> name it (e.g.
+   "Beers Oracle Poller") -> copy the bot token. Do not paste the token
+   into chat anywhere; it goes only into the file below.
+2. Open your new bot and send it any message (e.g. "hi") so it can reply.
+3. On the tower, get your chat ID (paste your token in place of `<TOKEN>`):
+
+   ```
+   curl -s "https://api.telegram.org/bot<TOKEN>/getUpdates" | python3 -c "import json,sys; d=json.load(sys.stdin); print(d['result'][-1]['message']['chat']['id'])"
+   ```
+
+4. Write `~/oracle-poller/telegram.env` (nano), then `chmod 600` it:
+
+   ```
+   TELEGRAM_BOT_TOKEN=<token from BotFather>
+   TELEGRAM_CHAT_ID=<chat id from step 3>
+   ```
+
+`--check` sends a test message so you know the ping works before arming.
+The poller then messages you when it arms, the moment the VM lands (with
+its IPs), and if it stops on a fatal error or the deadline.
+
 ## Watching / stopping
 
 - Live log: `journalctl -u oracle-poller -f` or `tail -f ~/oracle-poller/poller.log`
-- Success writes `~/oracle-poller/SUCCESS.txt` and the service exits.
+- Success writes `~/oracle-poller/SUCCESS.txt`, sends the Telegram ping,
+  and the service exits.
   (The twice-daily browser attempt also notices the VM exists and reports it.)
 - Stop: `sudo systemctl disable --now oracle-poller`
 - Rollback: stop the service, `rm -rf ~/oracle-poller`, delete the API key
