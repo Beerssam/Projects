@@ -24,6 +24,11 @@ Safety rails:
 Credentials come from ~/.oci/config (standard OCI SDK config). The private
 API key never leaves the tower and is never logged.
 
+Optional Telegram ping: put TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID in
+telegram.env next to this script (chmod 600). Sam gets a message when the
+poller arms, when the VM lands, and if it stops on a fatal error or the
+deadline. Notification is best-effort and never blocks polling.
+
 Usage:
     oracle_poller.py --check   # validate config + discovery, launch nothing
     oracle_poller.py           # poll until success, deadline, or fatal error
@@ -36,6 +41,8 @@ import random
 import signal
 import sys
 import time
+import urllib.parse
+import urllib.request
 from datetime import datetime
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
@@ -88,6 +95,50 @@ def setup_logging():
         log.addHandler(file_handler)
     except OSError as exc:  # journal still gets everything
         log.warning("Could not open log file %s: %s", LOG_FILE, exc)
+
+
+# ---------------------------------------------------------------------------
+# Telegram notification (optional, best-effort)
+# ---------------------------------------------------------------------------
+def _telegram_settings():
+    token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+    chat_id = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+    if token and chat_id:
+        return token, chat_id
+    env_file = BASE_DIR / "telegram.env"
+    try:
+        for line in env_file.read_text().splitlines():
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, _, value = line.partition("=")
+            key, value = key.strip(), value.strip().strip("'\"")
+            if key == "TELEGRAM_BOT_TOKEN" and not token:
+                token = value
+            elif key == "TELEGRAM_CHAT_ID" and not chat_id:
+                chat_id = value
+    except OSError:
+        pass
+    return token, chat_id
+
+
+def telegram_notify(text):
+    """Send a Telegram message if configured. Never raises."""
+    token, chat_id = _telegram_settings()
+    if not token or not chat_id:
+        return False
+    try:
+        data = urllib.parse.urlencode(
+            {"chat_id": chat_id, "text": text[:3500]}).encode()
+        request = urllib.request.Request(
+            f"https://api.telegram.org/bot{token}/sendMessage", data=data)
+        with urllib.request.urlopen(request, timeout=15) as response:
+            ok = response.status == 200
+        log.info("Telegram notification %s.", "sent" if ok else "failed")
+        return ok
+    except Exception as exc:  # noqa: BLE001 - notification must not kill polling
+        log.warning("Telegram notification failed: %s", exc)
+        return False
 
 
 # ---------------------------------------------------------------------------
@@ -239,6 +290,7 @@ def record_success(lines):
         SUCCESS_FILE.write_text(text)
     except OSError as exc:
         log.warning("Could not write %s: %s", SUCCESS_FILE, exc)
+    telegram_notify("Oracle VM landed!\n" + text)
 
 
 def describe_existing(inst):
@@ -336,11 +388,22 @@ def main():
     if args.check:
         log.info("CHECK OK: config valid, %d ADs, subnet and image found, "
                  "no existing %s. Nothing launched.", len(ads), DISPLAY_NAME)
+        if telegram_notify("Oracle poller --check OK on the tower: config "
+                           "valid, subnet and image found. Telegram ping "
+                           "is wired up."):
+            log.info("Telegram test message sent.")
+        else:
+            log.info("Telegram not configured (no telegram.env); "
+                     "skipping test message.")
         return 0
 
     rotation = build_rotation(len(ads))
     log.info("Polling every ~%ds (deadline %s). Rotation favors 2/12; "
              "1/12 and 1/6 sprinkled in.", INTERVAL_SECONDS, DEADLINE_TEXT)
+    telegram_notify(
+        f"Oracle poller armed on the tower: trying for {DISPLAY_NAME} "
+        f"every ~{INTERVAL_SECONDS}s (2 OCPUs/12 GB favored) until "
+        f"{DEADLINE_TEXT}. You'll get a ping here the moment it lands.")
 
     attempt = 0
     rotating_ad = 0
@@ -350,6 +413,10 @@ def main():
             log.info("Deadline %s reached without capacity. Stopping; "
                      "extend ORACLE_POLLER_DEADLINE to keep polling.",
                      DEADLINE_TEXT)
+            telegram_notify(
+                f"Oracle poller stopped: deadline {DEADLINE_TEXT} reached "
+                f"after {attempt} attempts, still no capacity. Extend "
+                "ORACLE_POLLER_DEADLINE to keep polling.")
             return 0
 
         # Existence check once per rotation cycle (duplicate guard).
@@ -391,6 +458,10 @@ def main():
                     log.error("LimitExceeded %d times in a row; this looks "
                               "like a real quota problem, not capacity. "
                               "Stopping for a human to look.", limit_streak)
+                    telegram_notify(
+                        "Oracle poller stopped: repeated LimitExceeded "
+                        "errors look like a quota problem, not capacity. "
+                        "Check journalctl -u oracle-poller on the tower.")
                     return 2
                 sleep = THROTTLE_BACKOFF_SECONDS
             elif kind == "auth":
@@ -400,10 +471,18 @@ def main():
                 else:
                     log.error("Auth failure after grace window; stopping. "
                               "Check the API key registration/fingerprint.")
+                    telegram_notify(
+                        "Oracle poller stopped: API auth failure. Check "
+                        "the API key registration and ~/.oci/config on "
+                        "the tower.")
                     return 2
             elif kind == "config":
                 log.error("Configuration error; stopping so it can be fixed "
                           "instead of retried blindly.")
+                telegram_notify(
+                    "Oracle poller stopped: configuration error from "
+                    f"Oracle ({exc.code}: {exc.message}). Check "
+                    "journalctl -u oracle-poller on the tower.")
                 return 2
             else:  # transient
                 sleep = INTERVAL_SECONDS + random.uniform(0, 15)
