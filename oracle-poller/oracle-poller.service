@@ -1,0 +1,20 @@
+[Unit]
+Description=Oracle Cloud Always Free A1 capacity poller (Oracle-vm)
+After=network-online.target
+Wants=network-online.target
+# Give up after a few rapid failures so a broken config cannot crash-loop.
+StartLimitIntervalSec=3600
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=sbeers
+WorkingDirectory=/home/sbeers/oracle-poller
+ExecStart=/home/sbeers/oracle-poller/venv/bin/python /home/sbeers/oracle-poller/oracle_poller.py
+Environment=ORACLE_POLLER_INTERVAL=60
+Environment=ORACLE_POLLER_DEADLINE=2026-12-24T23:59:59
+Restart=on-failure
+RestartSec=60
+
+[Install]
+WantedBy=multi-user.target
