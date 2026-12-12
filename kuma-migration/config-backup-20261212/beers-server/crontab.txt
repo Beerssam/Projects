@@ -1,0 +1,1 @@
+*/5 * * * * /home/sbeers/bin/kuma-healthcheck-ping.sh >/dev/null 2>&1
