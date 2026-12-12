@@ -1,0 +1,8 @@
+oui-httpd.main.allowed_host='beerswifi.duckdns.org'
+oui-httpd.main.security_rule='1'
+oui-httpd.main.max_login_fail='10'
+oui-httpd.main.login_fail_wait='600'
+adguardhome.config.enabled='1'
+adguardhome.config.dns_enabled='1'
+adguardhome.config.override_vpn='1'
+system hostname GL-MT3000, timezone America/Chicago

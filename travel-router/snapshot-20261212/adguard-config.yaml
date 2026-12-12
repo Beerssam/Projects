@@ -1,0 +1,47 @@
+# AdGuard Home config snapshot — travel router (GL-MT3000), 2026-12-12
+# Collected pre-firmware-update (4.11.3 -> 4.11.4). No secrets in this file:
+# users list is empty (GL manages auth outside AdGuard).
+http:
+  address: 0.0.0.0:3000
+  session_ttl: 720h
+users: []
+auth_attempts: 5
+dns:
+  bind_hosts:
+    - 0.0.0.0
+  port: 3053
+  ratelimit: 20
+  refuse_any: true
+  upstream_dns:
+    - 8.8.8.8
+    - 9.9.9.9
+  bootstrap_dns:
+    - 9.9.9.10
+    - 149.112.112.10
+    - 2620:fe::10
+    - 2620:fe::fe:10
+  upstream_mode: load_balance
+  cache_size: 4194304
+  cache_optimistic: true
+filters:
+  - enabled: true
+    name: AdGuard DNS filter
+  - enabled: true
+    name: AdAway
+  - enabled: true
+    name: OISD Small
+    url: https://small.oisd.nl/
+  - enabled: true
+    name: HaGeZi Multi Normal
+    url: https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/multi.txt
+filtering:
+  enabled: true
+  protection_enabled: true
+  safebrowsing_enabled: false
+  parental_enabled: false
+  rewrites: []
+querylog:
+  enabled: true
+  file_enabled: false
+statistics:
+  enabled: true
