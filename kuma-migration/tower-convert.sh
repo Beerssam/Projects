@@ -64,23 +64,7 @@ else
   echo "beersserver site already exists, skipping creation"
 fi
 
-if ! sudo certbot certificates 2>/dev/null | grep -q 'beersserver.duckdns.org'; then
-  echo "requesting cert for beersserver.duckdns.org (certbot hooks may briefly stop nginx/OpenTAK)"
-  sudo certbot --nginx -d beersserver.duckdns.org --non-interactive --agree-tos \
-    -m sfbeers12@gmail.com --redirect || echo "WARN: certbot failed; HTTP site still live"
-else
-  echo "beersserver cert already exists"
-fi
-# Certbot hook hazard: make sure nginx (and OpenTAK if present) are running.
-sudo systemctl is-active --quiet nginx || sudo systemctl start nginx
-for unit in opentak ots takserver; do
-  if systemctl list-unit-files "$unit.service" >/dev/null 2>&1; then
-    sudo systemctl is-active --quiet "$unit" || { echo "restarting $unit after certbot"; sudo systemctl start "$unit"; }
-  fi
-done
-sudo nginx -t && sudo systemctl reload nginx && echo "nginx reloaded (post-certbot)"
-
-# --- 3. DuckDNS: point beersserver at home IP via existing token ---------
+# --- 2b. DuckDNS (before certbot: ACME needs correct DNS): point beersserver at home IP via existing token ---------
 echo "--- duckdns updater search ---"
 crontab -l 2>/dev/null | grep -i duck || echo "no duckdns in sbeers crontab"
 sudo crontab -l 2>/dev/null | grep -i duck || echo "no duckdns in root crontab"
@@ -98,6 +82,32 @@ else
   echo "WARN: no duckdns updater found under $HOME; beersserver IP must be set manually"
 fi
 echo "dig beersserver: $(dig +short beersserver.duckdns.org | tr '\n' ' ')"
+
+
+echo "waiting for beersserver DNS to point home..."
+HOME_IP=$(dig +short beershome.duckdns.org | head -1)
+for i in $(seq 1 18); do
+  NOW_IP=$(dig +short beersserver.duckdns.org | head -1)
+  echo "  beersserver=$NOW_IP home=$HOME_IP"
+  [ "$NOW_IP" = "$HOME_IP" ] && break
+  sleep 10
+done
+
+if ! sudo certbot certificates 2>/dev/null | grep -q 'beersserver.duckdns.org'; then
+  echo "requesting cert for beersserver.duckdns.org (certbot hooks may briefly stop nginx/OpenTAK)"
+  sudo certbot --nginx -d beersserver.duckdns.org --non-interactive --agree-tos \
+    -m sfbeers12@gmail.com --redirect || echo "WARN: certbot failed; HTTP site still live"
+else
+  echo "beersserver cert already exists"
+fi
+# Certbot hook hazard: make sure nginx (and OpenTAK if present) are running.
+sudo systemctl is-active --quiet nginx || sudo systemctl start nginx
+for unit in opentak ots takserver; do
+  if systemctl list-unit-files "$unit.service" >/dev/null 2>&1; then
+    sudo systemctl is-active --quiet "$unit" || { echo "restarting $unit after certbot"; sudo systemctl start "$unit"; }
+  fi
+done
+sudo nginx -t && sudo systemctl reload nginx && echo "nginx reloaded (post-certbot)"
 
 # --- 4. Directory links ---------------------------------------------------
 if sudo grep -rlq 'beerspi3\.duckdns\.org' /var/www/directory/ 2>/dev/null; then
