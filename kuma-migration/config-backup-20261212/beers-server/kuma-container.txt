@@ -1,0 +1,5 @@
+Image=louislam/uptime-kuma:1.23.17
+Ports={"3001/tcp":[{"HostIp":"","HostPort":"3001"}]}
+Mounts=[{"Type":"bind","Source":"/home/sbeers/uptime-kuma-data","Destination":"/app/data","Mode":"","RW":true,"Propagation":"rprivate"}]
+Restart={"Name":"unless-stopped","MaximumRetryCount":0}
+ExtraHosts=["host.docker.internal:host-gateway"]
