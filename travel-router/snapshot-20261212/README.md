@@ -30,3 +30,14 @@ r15812+934-46b6ee7ffc, kernel 5.4.211, Tailscale 1.106.4
 5. nginx.cer/key present, cert dates; SIGHUP nginx master if needed.
 6. Tailscale status, tailnet DNS still 100.93.248.117.
 7. Test beerswifi.duckdns.org admin login by name.
+
+## Addendum Dec 12 2026 (post-4.11.4)
+Upgrade kept settings; all 8 checks passed. BUT GL panel AdGuard stats read zero:
+adg.conf was MISSING (GL plugin deletes it). Fix (recovery kit apply-fixes.sh
+sections 4-5): ensure `include /etc/nginx/gl-conf.d/*.conf;` right after `server {`
+in /etc/nginx/conf.d/gl.conf; write adg.conf (807 bytes, copy in this folder) to
+/etc/nginx/gl-conf.d/adg.conf; nginx -t && kill -HUP $(cat /var/run/nginx.pid).
+Verify /adguardhome/ 200, /adguardhome 302, /control/status 401.
+Re-apply after ANY AdGuard restart/OOM/firmware update.
+duck.sh fixed Dec 12: beerspi3 removed (was KO-ing all DuckDNS updates);
+domains=beershome,beersserver,beersradio,beerswifi,beersphotos -> OK.
