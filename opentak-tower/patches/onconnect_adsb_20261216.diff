@@ -1,0 +1,102 @@
+--- /home/sbeers/ots/patches/backup-20261216-onconnect-adsb/scheduled_jobs.py.20261216-092752	2026-11-29 21:47:52.271478709 -0600
++++ /home/sbeers/.opentakserver_venv/lib/python3.13/site-packages/opentakserver/blueprints/scheduled_jobs.py	2026-12-16 09:33:44.903425327 -0600
+@@ -1,4 +1,7 @@
+ import datetime
++import fcntl
++import os
++import time
+ import json
+ import traceback
+ from xml.etree.ElementTree import tostring
+@@ -45,8 +48,48 @@
+ scheduler_blueprint = Blueprint("scheduler_blueprint", __name__)
+ 
+ 
+-def get_adsb_data():
+-    with apscheduler.app.app_context():
++_ADSB_GUARD_PATH = os.path.expanduser("~/ots/.adsb_last_pull")
++
++
++def _adsb_pull_guard():
++    """Shared 60s debounce for scheduled and on-connect ADS-B pulls."""
++    try:
++        fd = os.open(_ADSB_GUARD_PATH, os.O_CREAT | os.O_RDWR, 0o644)
++        try:
++            fcntl.flock(fd, fcntl.LOCK_EX)
++            now = time.time()
++            st = os.fstat(fd)
++            last = st.st_mtime if st.st_size > 0 else 0
++            if now - last < 60:
++                logger.info("ADS-B pull skipped (debounce, %.0fs since last pull)", now - last)
++                return False
++            os.ftruncate(fd, 0)
++            os.lseek(fd, 0, os.SEEK_SET)
++            os.write(fd, str(now).encode())
++            os.utime(_ADSB_GUARD_PATH, (now, now))
++            logger.info("ADS-B pull starting")
++            return True
++        finally:
++            os.close(fd)
++    except Exception:
++        logger.exception("ADS-B pull guard failed; proceeding with pull")
++        return True
++
++
++def trigger_adsb_pull(app):
++    """On-connect ADS-B pull entry point; exception-isolated."""
++    try:
++        get_adsb_data(app)
++    except Exception:
++        logger.exception("On-connect ADS-B pull failed")
++
++
++def get_adsb_data(app=None):
++    if not _adsb_pull_guard():
++        return
++    if app is None:
++        app = apscheduler.app
++    with app.app_context():
+         try:
+             headers = {}
+             if app.config.get("OTS_ADSB_API_KEY"):
+@@ -64,6 +107,10 @@
+             logger.debug(r.request.headers)
+             logger.debug(r.request.url)
+ 
++            if r.status_code == 429:
++                logger.warning("ADS-B pull rate limited (429); backing off")
++            elif r.status_code != 200:
++                logger.warning("ADS-B pull failed with status %s; backing off", r.status_code)
+             if r.status_code == 200:
+                 rabbit_credentials = pika.PlainCredentials(
+                     app.config.get("OTS_RABBITMQ_USERNAME"), app.config.get("OTS_RABBITMQ_PASSWORD")
+@@ -79,7 +126,7 @@
+ 
+                 for craft in r.json()["ac"]:
+                     try:
+-                        event = adsbxcot.adsbx_to_cot(craft, known_craft=None)
++                        event = adsbxcot.adsbx_to_cot(craft, config={"COT_STALE": "300"}, known_craft=None)
+ 
+                     except ValueError as e:
+                         logger.error(f"Failed to parse adsb data: {e}")
+--- /home/sbeers/ots/patches/backup-20261216-onconnect-adsb/EudHandler.py.20261216-092752	2026-12-16 08:10:27.590172092 -0600
++++ /home/sbeers/.opentakserver_venv/lib/python3.13/site-packages/opentakserver/eud_handler/EudHandler.py	2026-12-16 09:33:44.903425327 -0600
+@@ -658,6 +658,18 @@
+                             queue=self.uid, on_message_callback=self.on_message, auto_ack=True
+                         )
+ 
++            # Stage 1 on-connect ADS-B pull: once per connection, non-blocking.
++            try:
++                if not getattr(self, "_adsb_pull_triggered", False):
++                    _adsb_group = self.app.config.get("OTS_ADSB_GROUP")
++                    _bound = [q.get("routing_key") for q in getattr(self, "bound_queues", [])]
++                    if _adsb_group and (_adsb_group + ".OUT") in _bound:
++                        self._adsb_pull_triggered = True
++                        from opentakserver.blueprints.scheduled_jobs import trigger_adsb_pull
++                        Thread(target=trigger_adsb_pull, args=(self.app,), daemon=True).start()
++            except Exception:
++                self.logger.exception("Failed to trigger on-connect ADS-B pull")
++
+             if "phone" in contact.attrs and contact.attrs["phone"]:
+                 self.phone_number = contact.attrs["phone"]
+ 

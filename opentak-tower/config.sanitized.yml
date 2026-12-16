@@ -1,0 +1,252 @@
+ALLOWED_EXTENSIONS:
+- zip
+- xml
+- txt
+- pdf
+- png
+- jpg
+- jpeg
+- gif
+- kml
+- kmz
+- p12
+- tif
+- sqlite
+DEBUG: false
+JOBS:
+- func: opentakserver.blueprints.scheduled_jobs:get_adsb_data
+  id: get_adsb_data
+  minutes: 3.5
+  next_run_time: null
+  seconds: 0
+  trigger: interval
+- func: opentakserver.blueprints.scheduled_jobs:delete_video_recordings
+  id: delete_video_recordings
+  minutes: 1
+  next_run_time: null
+  seconds: 0
+  trigger: interval
+- day: '*'
+  func: opentakserver.blueprints.scheduled_jobs:purge_data
+  hour: 0
+  id: purge_data
+  minute: 0
+  next_run_time: null
+  trigger: cron
+- func: opentakserver.blueprints.scheduled_jobs:get_aishub_data
+  id: ais
+  minutes: 1
+  next_run_time: null
+  seconds: 0
+  trigger: interval
+- func: opentakserver.blueprints.scheduled_jobs:delete_old_data
+  id: delete_old_data
+  minutes: 1
+  next_run_time: null
+  seconds: 0
+  trigger: interval
+LDAP_BASE_DN: ''
+LDAP_BIND_USER_DN: cn=admin,ou=users=dc=example,dc=com
+LDAP_BIND_USER_PASSWORD: __SET_ON_SERVER__
+LDAP_GROUP_DN: ''
+LDAP_HOST: 127.0.0.1
+LDAP_USER_DN: ''
+MAIL_ASCII_ATTACHMENTS: false
+MAIL_DEBUG: false
+MAIL_DEFAULT_SENDER: null
+MAIL_MAX_EMAILS: null
+MAIL_PASSWORD: __SET_ON_SERVER__
+MAIL_PORT: 587
+MAIL_SERVER: smtp.gmail.com
+MAIL_SUPPRESS_SEND: false
+MAIL_USERNAME: null
+MAIL_USE_SSL: false
+MAIL_USE_TLS: true
+OTS_ADSB_API_KEY: __SET_ON_SERVER__
+OTS_ADSB_API_URL: https://api.adsb.lol/v2/point
+OTS_ADSB_GROUP: ADS-B
+OTS_ADSB_LAT: 39.0145
+OTS_ADSB_LON: -94.8275
+OTS_ADSB_RADIUS: 75
+OTS_AISSTREAM_PLUGIN_API_KEY: __SET_ON_SERVER__
+OTS_AISSTREAM_PLUGIN_BBOX: [[[24.0, -98.0], [45.0, -66.0]]]
+OTS_AISHUB_EAST_LON: null
+OTS_AISHUB_IMO_LIST: ''
+OTS_AISHUB_MMSI_LIST: ''
+OTS_AISHUB_NORTH_LAT: null
+OTS_AISHUB_SOUTH_LAT: null
+OTS_AISHUB_USERNAME: null
+OTS_AISHUB_WEST_LON: null
+OTS_AIS_GROUP: AIS
+OTS_BACKUP_COUNT: 7
+OTS_CA_CITY: YY
+OTS_CA_COUNTRY: WW
+OTS_CA_EXPIRATION_TIME: 3650
+OTS_CA_FOLDER: /home/sbeers/ots/ca
+OTS_CA_NAME: OpenTAKServer-CA
+OTS_CA_ORGANIZATION: ZZ
+OTS_CA_ORGANIZATIONAL_UNIT: OpenTAKServer
+OTS_CA_PASSWORD: __SET_ON_SERVER__
+OTS_CA_STATE: XX
+OTS_CA_SUBJECT: /C=WW/ST=XX/L=YY/O=ZZ/OU=OpenTAKServer
+OTS_COT_PARSER_PROCESSES: 1
+OTS_DATA_FOLDER: /home/sbeers/ots
+OTS_DELETE_OLD_DATA_DAYS: 0
+OTS_DELETE_OLD_DATA_HOURS: 0
+OTS_DELETE_OLD_DATA_MINUTES: 0
+OTS_DELETE_OLD_DATA_SECONDS: 0
+OTS_DELETE_OLD_DATA_WEEKS: 1
+OTS_EMAIL_DOMAIN_BLACKLIST: []
+OTS_EMAIL_DOMAIN_WHITELIST: []
+OTS_EMAIL_TLD_BLACKLIST: []
+OTS_EMAIL_TLD_WHITELIST: []
+OTS_ENABLE_CHANNELS: true
+OTS_ENABLE_EMAIL: false
+OTS_ENABLE_LDAP: false
+OTS_ENABLE_MESHTASTIC: false
+OTS_ENABLE_MUMBLE_AUTHENTICATION: false
+OTS_ENABLE_PLUGINS: true
+OTS_ENABLE_TCP_STREAMING_PORT: true
+OTS_IP_WHITELIST:
+- 127.0.0.1
+OTS_LANGUAGES:
+  BR:
+    language_code: pt_BR
+    name: "Portugu\xEAs"
+  CN:
+    language_code: zh_Hans
+    name: "\u7B80\u5316\u5B57"
+  DE:
+    language_code: de
+    name: Deutsch
+  DK:
+    language_code: da
+    name: dansk
+  ES:
+    language_code: es
+    name: "Espa\xF1ol"
+  FR:
+    language_code: fr
+    name: "Fran\xE7ais"
+  HU:
+    language_code: hu
+    name: Magyar
+  IT:
+    language_code: it
+    name: Italiano
+  JA:
+    language_code: ja
+    name: "\u65E5\u672C\u8A9E"
+  KR:
+    language_code: ko
+    name: "\uD55C\uAD6D\uC5B4"
+  NL:
+    language_code: nl
+    name: Nederlands
+  PL:
+    language_code: pl
+    name: Polski
+  PT:
+    language_code: pt
+    name: "Portugu\xEAs"
+  SE:
+    language_code: sv
+    name: Svenska
+  TH:
+    language_code: th
+    name: "\u0E20\u0E32\u0E29\u0E32\u0E44\u0E17\u0E22"
+  UA:
+    language_code: uk
+    name: "\u0443\u043A\u0440\u0430\u0457\u043D\u0441\u044C\u043A\u0430"
+  US:
+    language_code: en
+    name: English
+OTS_LDAP_ADMIN_GROUP: ots_admin
+OTS_LDAP_CALLSIGN_ATTRIBUTE: callsignAttribute
+OTS_LDAP_COLOR_ATTRIBUTE: colorAttribute
+OTS_LDAP_GROUP_PREFIX: ots_
+OTS_LDAP_PREFERENCE_ATTRIBUTE_PREFIX: ots_
+OTS_LDAP_ROLE_ATTRIBUTE: roleAttribute
+OTS_LISTENER_ADDRESS: 127.0.0.1
+OTS_LISTENER_PORT: 8081
+OTS_LOG_ROTATE_INTERVAL: 0
+OTS_LOG_ROTATE_WHEN: midnight
+OTS_MARTI_HTTPS_PORT: 8443
+OTS_MARTI_HTTP_PORT: 8080
+OTS_MEDIAMTX_API_ADDRESS: http://localhost:9997
+OTS_MEDIAMTX_ENABLE: true
+OTS_MEDIAMTX_TOKEN: __SET_ON_SERVER__
+OTS_MESHTASTIC_DOWNLINK_CHANNELS: []
+OTS_MESHTASTIC_GROUP: Meshtastic
+OTS_MESHTASTIC_NODEINFO_INTERVAL: 3
+OTS_MESHTASTIC_PUBLISH_INTERVAL: 30
+OTS_MESHTASTIC_TOPIC: opentakserver
+OTS_NODE_ID: y79clwyzpy75w1jey20wp3yetd9d4plh
+OTS_PLUGIN_PREFIXES:
+- ots-
+- ots_
+OTS_PLUGIN_REPO: https://repo.opentakserver.io/brian/prod/
+OTS_PROFILE_MAP_SOURCES: true
+OTS_RABBITMQ_PASSWORD: __SET_ON_SERVER__
+OTS_RABBITMQ_PREFETCH: 2
+OTS_RABBITMQ_SERVER_ADDRESS: 127.0.0.1
+OTS_RABBITMQ_TTL: '300000'
+OTS_RABBITMQ_USERNAME: guest
+OTS_SSL_CERT_HEADER: X-Ssl-Cert
+OTS_SSL_STREAMING_PORT: 8089
+OTS_SSL_VERIFICATION_MODE: 2
+OTS_STREAMING_INTERFACE: 0.0.0.0
+OTS_TAK_GOV_ACCESS_TOKEN: __SET_ON_SERVER__
+OTS_TAK_GOV_LINKED: false
+OTS_TAK_GOV_REFRESH_TOKEN: __SET_ON_SERVER__
+OTS_TCP_STREAMING_PORT: 8088
+OTS_UDP_PORT: 8087
+REMEMBER_COOKIE_SAMESITE: strict
+SCHEDULER_API_ENABLED: false
+SECRET_KEY: __SET_ON_SERVER__
+SECURITY_CHANGEABLE: __SET_ON_SERVER__
+SECURITY_CHANGE_URL: __SET_ON_SERVER__
+SECURITY_CONFIRMABLE: __SET_ON_SERVER__
+SECURITY_CSRF_COOKIE_NAME: __SET_ON_SERVER__
+SECURITY_CSRF_IGNORE_UNAUTH_ENDPOINTS: __SET_ON_SERVER__
+SECURITY_CSRF_PROTECT_MECHANISMS: __SET_ON_SERVER__
+- session
+- basic
+SECURITY_LOGIN_WITHOUT_CONFIRMATION: __SET_ON_SERVER__
+SECURITY_MSG_USERNAME_DISALLOWED_CHARACTERS: __SET_ON_SERVER__
+- Username can contain only letters, numbers, underscores, and periods
+- error
+SECURITY_PASSWORD_CONFIRM_REQUIRED: __SET_ON_SERVER__
+SECURITY_PASSWORD_LENGTH_MIN: __SET_ON_SERVER__
+SECURITY_PASSWORD_SALT: __SET_ON_SERVER__
+SECURITY_POST_CONFIRM_VIEW: __SET_ON_SERVER__
+SECURITY_RECOVERABLE: __SET_ON_SERVER__
+SECURITY_REDIRECT_BEHAVIOR: __SET_ON_SERVER__
+SECURITY_REGISTERABLE: __SET_ON_SERVER__
+SECURITY_RESET_URL: __SET_ON_SERVER__
+SECURITY_RESET_VIEW: __SET_ON_SERVER__
+SECURITY_RETURN_GENERIC_RESPONSES: __SET_ON_SERVER__
+SECURITY_TOTP_ISSUER: __SET_ON_SERVER__
+SECURITY_TOTP_SECRETS: __SET_ON_SERVER__
+  1: TKILRK7PDAGUFO5VSRLU5N4LAJURWR5R
+SECURITY_TRACKABLE: __SET_ON_SERVER__
+SECURITY_TWO_FACTOR: __SET_ON_SERVER__
+SECURITY_TWO_FACTOR_ALWAYS_VALIDATE: __SET_ON_SERVER__
+SECURITY_TWO_FACTOR_ENABLED_METHODS: __SET_ON_SERVER__
+- authenticator
+- email
+SECURITY_TWO_FACTOR_RESCUE_MAIL: __SET_ON_SERVER__
+SECURITY_URL_PREFIX: __SET_ON_SERVER__
+SECURITY_USERNAME_ENABLE: __SET_ON_SERVER__
+SECURITY_USERNAME_MIN_LENGTH: __SET_ON_SERVER__
+SECURITY_USERNAME_REQUIRED: __SET_ON_SERVER__
+SESSION_COOKIE_SAMESITE: strict
+SQLALCHEMY_DATABASE_URI: __SET_ON_SERVER__
+SQLALCHEMY_ECHO: false
+SQLALCHEMY_ENGINE_OPTIONS:
+  pool_pre_ping: true
+SQLALCHEMY_RECORD_QUERIES: false
+SQLALCHEMY_TRACK_MODIFICATIONS: false
+UPLOAD_FOLDER: /home/sbeers/ots/uploads
+WTF_CSRF_CHECK_DEFAULT: false
+WTF_CSRF_TIME_LIMIT: null
