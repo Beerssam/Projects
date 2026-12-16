@@ -1,0 +1,86 @@
+--- /home/sbeers/ots/patches/backup-20261216-atak-notifications/config.yml	2026-12-16 07:39:23.456741958 -0600
++++ /home/sbeers/ots/config.yml	2026-12-16 08:10:27.582172139 -0600
+@@ -72 +72 @@
+-OTS_AISSTREAM_PLUGIN_BBOX: [[[24.0, -98.0], [45.0, -66.0]]]
++OTS_AISSTREAM_PLUGIN_BBOX: [[[38.7, -95.3], [39.4, -94.2]]]
+@@ -193 +193 @@
+-OTS_RABBITMQ_TTL: '86400000'
++OTS_RABBITMQ_TTL: '300000'
+--- /home/sbeers/ots/patches/backup-20261216-atak-notifications/adsbxcot-functions.py	2026-12-16 07:39:23.456741958 -0600
++++ /home/sbeers/.opentakserver_venv/lib/python3.13/site-packages/adsbxcot/functions.py	2026-12-16 08:10:27.582172139 -0600
+@@ -149,9 +149,7 @@
+     cat = aircot.set_category(cat, known_craft)
+     cot_type = aircot.set_cot_type(icao_hex, cat, flight, known_craft)
+ 
+-    contact = ET.Element("contact")
+-    contact.set("callsign", str(callsign))
+-
++    # contact removed 20261216 ATAK flood fix; flight/hex remain in remarks
+     track = ET.Element("track")
+     track.set("course", str(craft.get("track", "9999999.0")))
+ 
+@@ -159,7 +157,6 @@
+ 
+     detail = ET.Element("detail")
+     detail.set("uid", cot_uid)
+-    detail.append(contact)
+     detail.append(track)
+     detail.append(aircotx)
+ 
+--- /home/sbeers/ots/patches/backup-20261216-atak-notifications/WebsocketWrapper.py	2026-12-16 07:39:23.456741958 -0600
++++ /home/sbeers/.opentakserver_venv/lib/python3.13/site-packages/ots_aisstream_plugin/WebsocketWrapper.py	2026-12-16 08:10:27.582172139 -0600
+@@ -148,6 +148,6 @@
+                     "speed": str(position_report.get("Sog")) or "0.0",
+                 },
+             )
+-            event = add_detail(event, "contact", {"callsign": ship_name})
++            # contact removed 20261216; ship name remains in remarks
+             event = add_detail(event, "remarks", {}, f"Name: {ship_name}, MMSI: {mmsi}")
+             return event
+--- /home/sbeers/ots/patches/backup-20261216-atak-notifications/cot_generator.py	2026-12-16 07:39:23.460741928 -0600
++++ /home/sbeers/.opentakserver_venv/lib/python3.13/site-packages/ots_aisstream_plugin/cot_generator.py	2026-12-16 08:10:27.582172139 -0600
+@@ -16,7 +16,7 @@
+         "event",
+         {
+             "start": iso8601_string_from_datetime(start_time),
+-            "time": iso8601_string_from_datetime(stale_time),
++            "time": iso8601_string_from_datetime(start_time),
+             "stale": iso8601_string_from_datetime(stale_time),
+             "uid": str(uid),
+             "type": cot_type,
+--- /home/sbeers/ots/patches/backup-20261216-atak-notifications/EudHandler.py	2026-12-16 07:39:23.460741928 -0600
++++ /home/sbeers/.opentakserver_venv/lib/python3.13/site-packages/opentakserver/eud_handler/EudHandler.py	2026-12-16 08:10:27.590172092 -0600
+@@ -329,6 +329,21 @@
+     def on_message(self, unused_channel, basic_deliver, properties, body):
+         try:
+             body = json.loads(body)
++            # Drop stale CoT on delivery (20261216); fail open on errors.
++            # Chat (b-t-f) and emergency/alert (b-a-o) are exempt.
++            try:
++                event = BeautifulSoup(body.get("cot", ""), "xml").find("event")
++                stale = event.get("stale") if event else None
++                etype = event.get("type", "") if event else ""
++                if stale and not etype.startswith(("b-t-f", "b-a-o")):
++                    stale_time = datetime.datetime.fromisoformat(stale.replace("Z", "+00:00"))
++                    if stale_time.tzinfo is None:
++                        stale_time = stale_time.replace(tzinfo=datetime.timezone.utc)
++                    if stale_time < datetime.datetime.now(datetime.timezone.utc):
++                        self.logger.debug(f"Dropping stale CoT type={etype} stale={stale}")
++                        return
++            except Exception:
++                pass  # fail open: forward as before
+             if body["uid"] != self.uid:
+                 self.request.send(body["cot"].encode())
+         except BaseException as e:
+@@ -771,3 +786,11 @@
+                 self.rabbit_channel.queue_unbind(
+                     exchange=bind["exchange"], queue=bind["queue"], routing_key=bind["routing_key"]
+                 )
++            # Delete per-EUD queues so they do not persist (20261216).
++            # Declare args unchanged: avoids PRECONDITION_FAILED.
++            for queue in {self.uid, self.callsign}:
++                if queue:
++                    try:
++                        self.rabbit_channel.queue_delete(queue=queue)
++                    except Exception:
++                        self.logger.exception(f"Failed to delete queue {queue}")
