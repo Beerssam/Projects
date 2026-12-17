@@ -1,0 +1,14 @@
+database=
+welcometext="<br />Welcome to this server running <b>Mumble</b>.<br />Enjoy your stay!<br />"
+port=64738
+bandwidth=558000
+users=100
+messageburst=5
+messagelimit=1
+allowping=true
+sslCert=/etc/mumble-server/fullchain.pem
+sslKey=/etc/mumble-server/privkey.pem
+ice="tcp -h 127.0.0.1 -p 6502"
+[Ice]
+Ice.Warn.UnknownProperties=1
+Ice.MessageSizeMax=65536
