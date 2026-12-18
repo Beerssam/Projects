@@ -1,0 +1,6 @@
+
+config adguardhome 'config'
+	option dns_enabled '1'
+	option override_vpn '1'
+	option enabled '0'
+
