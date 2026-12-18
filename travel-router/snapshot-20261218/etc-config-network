@@ -1,0 +1,123 @@
+
+config interface 'loopback'
+	option device 'lo'
+	option proto 'static'
+	option ipaddr '127.0.0.1'
+	option netmask '255.0.0.0'
+
+config globals 'globals'
+	option ula_prefix 'fd5c:d4c7:8ba6::/48'
+	option packet_steering '0'
+
+config device
+	option name 'br-lan'
+	option type 'bridge'
+	list ports 'eth1'
+	option macaddr 'MAC-REDACTED'
+
+config device
+	option name 'eth1'
+	option macaddr 'MAC-REDACTED'
+
+config interface 'lan'
+	option device 'br-lan'
+	option proto 'static'
+	option ipaddr '192.168.8.1'
+	option netmask '255.255.255.0'
+	option ip6assign '60'
+	option isolate '0'
+	option display_name 'main'
+
+config device
+	option name 'eth0'
+	option macaddr 'MAC-REDACTED'
+
+config interface 'wan'
+	option device 'eth0'
+	option proto 'dhcp'
+	option force_link '0'
+	option ipv6 '0'
+	option classlessroute '0'
+	option metric '10'
+
+config interface 'wan6'
+	option proto 'dhcpv6'
+	option device '@wan'
+	option disabled '1'
+
+config interface 'guest'
+	option force_link '1'
+	option proto 'static'
+	option ipaddr '192.168.9.1'
+	option netmask '255.255.255.0'
+	option ip6assign '60'
+	option multicast_querier '1'
+	option igmp_snooping '0'
+	option isolate '0'
+	option disabled '1'
+	option device 'br-guest'
+	option display_name 'guest'
+	option vlan_id '9'
+
+config rule 'policy_relay_lo_rt_lan'
+	option lookup '16800'
+	option in 'loopback'
+	option priority '1'
+
+config interface 'tethering6'
+	option device '@tethering'
+	option proto 'dhcpv6'
+	option disabled '1'
+
+config interface 'wwan6'
+	option device '@wwan'
+	option proto 'dhcpv6'
+	option disabled '1'
+
+config interface 'zerotier'
+	option device 'ztfca4sztd'
+	option proto 'none'
+
+config interface 'iot'
+	option force_link '1'
+	option device 'br-iot'
+	option proto 'static'
+	option ipaddr '192.168.10.1'
+	option netmask '255.255.255.0'
+	option delegate '0'
+	option multicast_querier '1'
+	option igmp_snooping '0'
+	option isolate '0'
+	option disabled '1'
+	option display_name 'iot'
+	option vlan_id '10'
+
+config device
+	option name 'br-iot'
+	option type 'bridge'
+	option bridge_empty '1'
+	option macaddr 'MAC-REDACTED'
+
+config interface 'modem_1_1_s1_6'
+	option ifname '@modem_1_1_s1'
+	option proto 'dhcpv6'
+	option disabled '1'
+
+config interface 'modem_2_1_s1_6'
+	option ifname '@modem_2_1_s1'
+	option proto 'dhcpv6'
+	option disabled '1'
+
+config device
+	option name 'br-guest'
+	option type 'bridge'
+	option bridge_empty '1'
+	option macaddr 'MAC-REDACTED'
+
+config interface 'wwan'
+	option proto 'dhcp'
+	option classlessroute '0'
+	option metric '20'
+	option hostname '*'
+	option mtu '1500'
+

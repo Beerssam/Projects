@@ -1,0 +1,314 @@
+
+config include 'vpnclient'
+	option type 'script'
+	option reload '0'
+	option path '/etc/firewall.vpnclient'
+
+config defaults
+	option syn_flood '1'
+	option input 'ACCEPT'
+	option output 'ACCEPT'
+	option forward 'REJECT'
+
+config zone
+	option name 'lan'
+	list network 'lan'
+	option input 'ACCEPT'
+	option output 'ACCEPT'
+	option forward 'ACCEPT'
+
+config zone
+	option name 'wan'
+	list network 'wan'
+	list network 'wan6'
+	list network 'wwan'
+	option output 'ACCEPT'
+	option forward 'REJECT'
+	option masq '1'
+	option mtu_fix '1'
+	option input 'DROP'
+
+config forwarding
+	option src 'lan'
+	option dest 'wan'
+	option enabled '1'
+
+config rule
+	option name 'Allow-DHCP-Renew'
+	option src 'wan'
+	option proto 'udp'
+	option dest_port '68'
+	option target 'ACCEPT'
+	option family 'ipv4'
+
+config rule
+	option name 'Allow-IGMP'
+	option src 'wan'
+	option proto 'igmp'
+	option family 'ipv4'
+	option target 'ACCEPT'
+
+config rule
+	option name 'Allow-DHCPv6'
+	option src 'wan'
+	option proto 'udp'
+	option dest_port '546'
+	option family 'ipv6'
+	option target 'ACCEPT'
+
+config rule
+	option name 'Allow-MLD'
+	option src 'wan'
+	option proto 'icmp'
+	option src_ip 'fe80::/10'
+	list icmp_type '130/0'
+	list icmp_type '131/0'
+	list icmp_type '132/0'
+	list icmp_type '143/0'
+	option family 'ipv6'
+	option target 'ACCEPT'
+
+config rule
+	option name 'Allow-ICMPv6-Input'
+	option src 'wan'
+	option proto 'icmp'
+	option limit '1000/sec'
+	option family 'ipv6'
+	option target 'ACCEPT'
+	list icmp_type 'destination-unreachable'
+	list icmp_type 'packet-too-big'
+	list icmp_type 'time-exceeded'
+	list icmp_type 'bad-header'
+	list icmp_type 'unknown-header-type'
+	list icmp_type 'router-solicitation'
+	list icmp_type 'neighbour-solicitation'
+	list icmp_type 'router-advertisement'
+	list icmp_type 'neighbour-advertisement'
+
+config rule
+	option name 'Allow-ICMPv6-Forward'
+	option src 'wan'
+	option dest '*'
+	option proto 'icmp'
+	option limit '1000/sec'
+	option family 'ipv6'
+	option target 'ACCEPT'
+	list icmp_type 'destination-unreachable'
+	list icmp_type 'packet-too-big'
+	list icmp_type 'time-exceeded'
+	list icmp_type 'bad-header'
+	list icmp_type 'unknown-header-type'
+
+config rule
+	option name 'Allow-IPSec-ESP'
+	option src 'wan'
+	option dest 'lan'
+	option proto 'esp'
+	option target 'ACCEPT'
+
+config rule
+	option name 'Allow-ISAKMP'
+	option src 'wan'
+	option dest 'lan'
+	option dest_port '500'
+	option proto 'udp'
+	option target 'ACCEPT'
+
+config rule
+	option name 'Support-UDP-Traceroute'
+	option src 'wan'
+	option dest_port '33434:33689'
+	option proto 'udp'
+	option family 'ipv4'
+	option target 'REJECT'
+	option enabled 'false'
+
+config include
+	option path '/etc/firewall.user'
+
+config zone
+	option name 'guest'
+	option network 'guest'
+	option forward 'REJECT'
+	option output 'ACCEPT'
+	option input 'REJECT'
+
+config forwarding
+	option src 'guest'
+	option dest 'wan'
+	option enabled '1'
+
+config rule
+	option name 'Allow-DHCP'
+	option src 'guest'
+	option target 'ACCEPT'
+	option proto 'udp'
+	option dest_port '67-68'
+
+config rule
+	option name 'Allow-DNS'
+	option src 'guest'
+	option target 'ACCEPT'
+	option proto 'tcp udp'
+	option dest_port '53'
+
+config include 'nat6'
+	option path '/etc/firewall.nat6'
+	option reload '1'
+
+config include 'dns_order'
+	option type 'script'
+	option path '/etc/firewall.dns_order'
+	option reload '1'
+	option enabled '1'
+
+config include 'security'
+	option type 'script'
+	option path '/etc/firewall.security'
+	option reload '1'
+
+config include 'portal_ttl'
+	option path '/etc/firewall-portal.user'
+	option reload '1'
+
+config zone 'zerotier'
+	option name 'zerotier'
+	list network 'zerotier'
+	option input 'ACCEPT'
+	option forward 'REJECT'
+	option masq '1'
+	option mtu_fix '1'
+	option output 'ACCEPT'
+	option enabled '1'
+
+config forwarding 'zerotier_lan'
+	option dest 'lan'
+	option src 'zerotier'
+
+config forwarding 'lan_zerotier'
+	option dest 'zerotier'
+	option src 'lan'
+
+config forwarding 'zerotier_wan'
+	option dest 'wan'
+	option src 'zerotier'
+
+config rule 'sambasharewan'
+	option src 'wan'
+	option dest_port '137 138 139 445'
+	option dest_proto 'tcpudp'
+	option target 'DROP'
+	option gl_prio '2'
+
+config rule 'sambasharelan'
+	option src 'lan'
+	option dest_port '137 138 139 445'
+	option dest_proto 'tcpudp'
+	option target 'ACCEPT'
+	option gl_prio '2'
+
+config rule 'glnas_ser'
+	option src 'wan'
+	option dest_port '6000-6002'
+	option dest_proto 'tcp'
+	option target 'DROP'
+	option gl_prio '2'
+
+config rule 'webdav_wan'
+	option src 'wan'
+	option dest_port '6008'
+	option dest_proto 'tcp'
+	option target 'DROP'
+	option gl_prio '2'
+
+config zone
+	option name 'iot'
+	option network 'iot'
+	option forward 'REJECT'
+	option output 'ACCEPT'
+	option input 'REJECT'
+
+config forwarding
+	option src 'iot'
+	option dest 'wan'
+	option enabled '1'
+
+config rule
+	option name 'Allow-DHCP'
+	option src 'iot'
+	option target 'ACCEPT'
+	option proto 'udp'
+	option dest_port '67-68'
+
+config rule
+	option name 'Allow-DNS'
+	option src 'iot'
+	option target 'ACCEPT'
+	option proto 'tcp udp'
+	option dest_port '53'
+
+config include
+	option enabled '1'
+	option type 'script'
+	option path '/etc/netifyd/iptables-init.sh'
+	option reload '1'
+	option fw4_compatible '1'
+
+config include
+	option type 'script'
+	option path '/etc/firewall.pf'
+	option reload '0'
+
+config rule
+	option name 'Block-LAN-mgmt-guest'
+	option src 'lan'
+	option dest_ip '192.168.9.1'
+	option proto 'tcp udp'
+	option dest_port '80 443 8080 8443'
+	option target 'REJECT'
+
+config rule
+	option name 'Block-LAN-mgmt-iot'
+	option src 'lan'
+	option dest_ip '192.168.10.1'
+	option proto 'tcp udp'
+	option dest_port '80 443 8080 8443'
+	option target 'REJECT'
+
+config include 'tor_skip_local'
+	option type 'script'
+	option path '/etc/firewall.tor.fw3'
+	option reload '1'
+	option enabled '1'
+
+config include
+	option enabled '1'
+	option type 'script'
+	option path '/etc/gl_dpi_qos_firewall_reload.sh'
+	option reload '1'
+	option fw4_compatible '1'
+
+config include 'gl_upnp_reload'
+	option enabled '1'
+	option type 'script'
+	option path '/usr/lib/gl-upnp/firewall-reload.sh'
+	option reload '1'
+	option fw4_compatible '1'
+
+config include 'miniupnpd'
+	option type 'script'
+	option path '/usr/share/miniupnpd/firewall.include'
+	option family 'any'
+	option reload '1'
+
+config include 'glblock'
+	option type 'script'
+	option path '/usr/bin/gl_block.sh'
+	option reload '1'
+
+config zone 'tailscale0'
+	option name 'tailscale0'
+	option input 'ACCEPT'
+	option mtu_fix '1'
+	list device 'tailscale0'
+

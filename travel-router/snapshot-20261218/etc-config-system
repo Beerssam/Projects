@@ -1,0 +1,19 @@
+
+config system
+	option log_size '64'
+	option urandom_seed '0'
+	option hostname 'GL-MT3000'
+	option compat_version '1.0'
+	option cronloglevel '10'
+	option ttylogin '1'
+	option timezone 'CST6CDT,M3.2.0,M11.1.0'
+	option zonename 'America/Chicago'
+
+config timeserver 'ntp'
+	option enabled '1'
+	option enable_server '0'
+	list server '0.openwrt.pool.ntp.org'
+	list server '1.openwrt.pool.ntp.org'
+	list server '2.openwrt.pool.ntp.org'
+	list server '3.openwrt.pool.ntp.org'
+

@@ -1,0 +1,7 @@
+
+config dropbear 'main'
+	option PasswordAuth 'REDACTED'
+	option RootPasswordAuth 'REDACTED'
+	option Port '22'
+	option enable '1'
+
