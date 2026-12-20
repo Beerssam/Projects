@@ -46,8 +46,9 @@ redact_copy() {
       sed -E \
         -e 's/(Set\([^)]*(password|passwd|passphrase|secret|api[-_]?key|user[-_]?key|auth[-_]?key|token|dbpass)=)[^)]*/\1__REDACTED__/I' \
         -e 's/([?&](key|token|api[-_]?key)=)[^&[:space:]]*/\1__REDACTED__/Ig' \
-        -e 's/^([[:space:]]*(pass|passwd|password|passphrase|secret|key|userkey|apikey)[[:space:]]*=).*/\1__REDACTED__/I' \
-        -e 's/^([[:space:]]*(pass|passwd|password|passphrase|secret|key|userkey|apikey)[[:space:]]*:[[:space:]]+).*/\1__REDACTED__/I' \
+        -e 's/^([[:space:]]*register[[:space:]]*=>[[:space:]]*[^:[:space:]]*:)[^@[:space:]]*/\1__REDACTED__/I' \
+        -e 's/^([[:space:]]*(pass|passwd|password|passphrase|pwd|secret|key|userkey|apikey)[[:space:]]*=).*/\1__REDACTED__/I' \
+        -e 's/^([[:space:]]*(pass|passwd|password|passphrase|pwd|secret|key|userkey|apikey)[[:space:]]*:[[:space:]]+).*/\1__REDACTED__/I' \
         -e 's/^([[:space:]]*[^=]*(password|passwd|passphrase|secret|api[-_]?key|user[-_]?key|auth[-_]?key|token|dbpass)[^=]*=[[:space:]]*).*/\1__REDACTED__/I' \
         -e 's/^([[:space:]]*[^=]*([^a-zA-Z]pass|dbpass)[^=]*=[[:space:]]*).*/\1__REDACTED__/I' \
         -e 's/^([[:space:]]*[^:]*(password|passwd|passphrase|secret|api[-_]?key|user[-_]?key|auth[-_]?key|token|dbpass)[^:]*:[[:space:]]+).*/\1__REDACTED__/I' \
