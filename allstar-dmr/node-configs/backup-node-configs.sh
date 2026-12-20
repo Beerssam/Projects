@@ -44,6 +44,8 @@ redact_copy() {
         # plus start-of-line bare keys (pass=, UserKey:) that the boundary
         # rule misses -- all three misses leaked in the Oct 23 v2 snapshot.
       sed -E \
+        -e 's/(Set\([^)]*(password|passwd|passphrase|secret|api[-_]?key|user[-_]?key|auth[-_]?key|token|dbpass)=)[^)]*/\1__REDACTED__/I' \
+        -e 's/([?&](key|token|api[-_]?key)=)[^&[:space:]]*/\1__REDACTED__/Ig' \
         -e 's/^([[:space:]]*(pass|passwd|password|passphrase|secret|key|userkey|apikey)[[:space:]]*=).*/\1__REDACTED__/I' \
         -e 's/^([[:space:]]*(pass|passwd|password|passphrase|secret|key|userkey|apikey)[[:space:]]*:[[:space:]]+).*/\1__REDACTED__/I' \
         -e 's/^([[:space:]]*[^=]*(password|passwd|passphrase|secret|api[-_]?key|user[-_]?key|auth[-_]?key|token|dbpass)[^=]*=[[:space:]]*).*/\1__REDACTED__/I' \
@@ -66,7 +68,7 @@ redact_tree() {
     for pat in "$@"; do case "$rel" in $pat) skip=1 ;; esac; done
     [[ $skip -eq 1 ]] && continue
     case "$rel" in
-      *.ini|*.conf|*.cfg|*.inc|*.php|*.yaml|*.yml|*/users|*/.htpasswd)
+      *.ini|*.conf|*.cfg|*.inc|*.php|*.yaml|*.yml|*.ini.bak*|*.conf.bak*|*.cfg.bak*|*/users|*/.htpasswd)
         redact_copy "$src/$rel" "$dst/$rel" ;;
       *)
         mkdir -p "$dst/$(dirname "$rel")"
@@ -183,6 +185,26 @@ done
 if [[ -f "$ROOT/etc/USRP2M17.ini" ]]; then
   redact_copy "$ROOT/etc/USRP2M17.ini" "$AST_BACKUP_DIR/USRP2M17.ini"
   echo "  /etc/USRP2M17.ini (M17 bridge -- panel reflector state)"
+fi
+
+# ALSA mixer state (Dec 20 2026 lesson: the asl3-asterisk 22.10.1 upgrade
+# remapped simpleusb levels and crushed the AIOC mixer to -33.6 dB; the
+# mixer state lived only on the Pi and was in no backup. Capture the
+# stored state plus a human-readable dump of every card.)
+if [[ -f "$ROOT/var/lib/alsa/asound.state" ]]; then
+  mkdir -p "$AST_BACKUP_DIR/alsa"
+  cp "$ROOT/var/lib/alsa/asound.state" "$AST_BACKUP_DIR/alsa/asound.state"
+  echo "  /var/lib/alsa/asound.state (ALSA mixer state)"
+fi
+if [[ -z "$ROOT" ]] && command -v amixer >/dev/null 2>&1; then
+  mkdir -p "$AST_BACKUP_DIR/alsa"
+  { aplay -l 2>/dev/null; arecord -l 2>/dev/null;
+    for c in $(awk '/^ [0-9]+ \[/{print $1}' /proc/asound/cards 2>/dev/null); do
+      echo "=== amixer -c $c contents ==="
+      amixer -c "$c" contents 2>/dev/null
+    done
+  } > "$AST_BACKUP_DIR/alsa/amixer-dump.txt" || true
+  echo "  ALSA card/mixer dump (alsa/amixer-dump.txt)"
 fi
 
 # YSF hosts file (carries the local-parrot fix state)

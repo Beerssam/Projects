@@ -1,0 +1,16 @@
+100.88.126.83    625730-asl3        sfbeers12@  linux    -                                                          
+100.116.152.46   ai-hub             sfbeers12@  linux    -                                                          
+100.67.188.43    beers-server       sfbeers12@  linux    -                                                          
+100.107.209.103  bot-1              sfbeers12@           offline, last seen 1h ago                                  
+100.100.29.42    bot-2              sfbeers12@           active; relay "nyc", tx 92620 rx 72404                     
+100.94.223.31    cdm1250            sfbeers12@  linux    -                                                          
+100.127.158.121  desktop-iiuue1u    sfbeers12@  windows  -                                                          
+100.93.248.117   gl-mt3000          sfbeers12@  linux    -                                                          
+100.75.138.109   home-server        sfbeers12@  linux    -                                                          
+100.105.233.13   pi-star            sfbeers12@  linux    -                                                          
+100.98.123.60    pi3-project        sfbeers12@  linux    offline, last seen 9d ago                                  
+100.79.185.14    pi4-scan           sfbeers12@  linux    -                                                          
+100.80.232.47    pi5                sfbeers12@  linux    active; direct 192.168.1.136:41641, tx 5431448 rx 5158636  
+100.115.90.21    samuels-s26-ultra  sfbeers12@  android  -                                                          
+100.88.126.83
+fd7a:115c:a1e0::c629:7e54

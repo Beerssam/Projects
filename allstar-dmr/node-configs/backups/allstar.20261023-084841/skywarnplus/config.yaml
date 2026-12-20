@@ -43,7 +43,7 @@ Alerting:
   # ROOT of the SOUNDS/ directory as shown in the below example. You must create these files yourself.
   # A helper script is provided in the SkywarnPlus repository to help generate these files.
   # You can manually use the same VoiceRSS API used for SkyDescribe (see below) to generate these files with a synthetic voice:
-  # http://api.voicerss.org/?key=[YOUR_API_KEY_HERE]&hl=en-us&f=8khz_16bit_mono&v=John&src=[YOUR COUNTY NAME HERE]
+  # http://api.voicerss.org/?key=__REDACTED__&hl=en-us&f=8khz_16bit_mono&v=John&src=[YOUR COUNTY NAME HERE]
   # http://api.voicerss.org/?key=__REDACTED__&hl=en-us&f=8khz_16bit_mono&v=John&src=Saline County
   # Example:
   # CountyCodes:
